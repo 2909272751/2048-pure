@@ -2,33 +2,33 @@
 
 ## 下载
 
-- [2048-Pure-1.0.0.apk](https://github.com/2909272751/2048-pure/releases/latest/download/2048-Pure-1.0.0.apk)（约 78 KB）
+- [2048-Pure-1.1.0.apk](https://github.com/2909272751/2048-pure/releases/latest/download/2048-Pure-1.1.0.apk)（约 78 KB）
 
-从零实现的原生 Android 2048：**零广告、零联网、无限撤回、自动存档**。
-APK 约 78 KB，只申请 `VIBRATE` 一个普通权限，没有 INTERNET 权限，
-因此不存在任何广告 SDK、统计 SDK 或追踪能力。
+原生 Android、纯手写的经典 4×4 2048。没有广告 SDK、没有统计 SDK，也没有联网权限，
+整个应用只申请 `VIBRATE` 一个普通权限。
 
 ## 界面
 
 | 浅色 | 深色 |
 |---|---|
-| ![浅色主页](docs/shots/01-light-home.png) | ![深色主页](docs/shots/04-dark-home.png) |
+| ![浅色](docs/shots/01-light-home.png) | ![深色](docs/shots/04-dark-home.png) |
 
-| 设置 | 5×5 | 结束浮层 |
-|---|---|---|
-| ![设置](docs/shots/03-settings-light.png) | ![5x5](docs/shots/06-board5-dark.png) | ![结束](docs/shots/07-gameover.png) |
+| 设置 | 结束浮层 |
+|---|---|
+| ![设置](docs/shots/03-settings.png) | ![结束](docs/shots/06-gameover.png) |
 
 ## 功能
 
-- 经典 2048 规则，标准 90% / 10% 的 2 / 4 生成概率
-- **无限撤回**：整局历史都在内存里（安全上限 25 万步），重启后仍保留最近 600 步
-- 6 种棋盘：3×3 / 4×4 / 5×5 / 6×6 / 7×7 / 8×8，各自独立存档、独立最高分
+- 经典 4×4 2048，标准 90% / 10% 的 2 / 4 生成概率
+- 无限撤回：整局历史保存在内存中（安全上限 25 万步），重启后仍保留最近 600 步
+- 音效开关：移动是轻短音、合并是稍亮的双音，关闭后完全静音
+- 震动开关：合并时轻震一下
 - 逐帧动画：滑动 90 ms + 合成弹跳 80 ms + 新块弹出；快速连划会立即打断动画
-- 合成 `+N` 浮字、分数卡脉冲、可选震动反馈
+- 合成 `+N` 浮字、分数卡脉冲
 - 浅色 / 深色 / 跟随系统三档主题，运行时切换
-- 达成目标可继续挑战；游戏结束后可直接从浮层撤销一步
+- 达成 2048 可继续挑战；死局浮层内可直接撤销一步
 - 自动保存：每步 450 ms 防抖落盘，`onPause` 同步 flush；tmp + fsync + rename 原子写
-- 统计：各尺寸最高分 / 最大方块、开局数、达成数、总步数、撤回次数、游戏时长
+- 统计：最高分、最大方块、开局数、达成数、总步数、撤回次数、游戏时长
 - 横竖屏自适应、刘海 / 手势条 insets 适配、TalkBack 描述、方向键与 WASD
 
 ## 构建
@@ -41,7 +41,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\build.ps1
 
 脚本自动探测本机 JDK 17 与 Android SDK，在 `%TEMP%\pure2048-build`（纯 ASCII 路径）
 完成 aapt2 → javac → d8 → zipalign → apksigner 全流程，产出
-`dist\2048-Pure-1.0.0.apk`，并打印签名校验与 badging 结果。
+`dist\2048-Pure-1.1.0.apk`，并打印签名校验与 badging 结果。
 
 > ASCII 临时目录是必须的：`aapt2.exe` 打不开含中文的路径。
 
@@ -49,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\build.ps1
 
 ```
 src/com/pure2048/core/   与平台无关的游戏引擎（可 JVM 单测）
-src/com/pure2048/game/   Activity、自定义棋盘 View、存档、设置弹窗
+src/com/pure2048/game/   Activity、自定义棋盘 View、音效、存档、设置弹窗
 test/com/pure2048/core/  52k 条断言的自研测试
 res/                     布局、主题、字符串（中/英）、图标
 tools/build.ps1          完整构建与签名
@@ -75,13 +75,12 @@ docs/GOAL-HANDOFF.md     施工记录与验证证据
 `minSdk 21 / targetSdk 35`，唯一权限 `VIBRATE`。
 
 **运行**（Android 14 模拟器，1080×1920）：
-- 22 项行为检查全过：冷启动、滑动计分、撤销、设置弹窗、5×5 切换（目标自动变 4,096）、
-  深色主题重建、偏好落盘（theme=dark、board_size=5）、强杀重启后分数与撤回历史恢复
-- 6 项结束流程检查全过：3×3 打到死局 → 结束浮层 → 浮层内撤销复活
+- 22 项行为检查全过：冷启动、滑动计分、撤销、设置弹窗、音效开关落盘、
+  深色主题重建、强杀重启后分数与撤回历史恢复、确认副标题与尺寸选择已移除
+- 6 项结束流程检查全过：4×4 打到死局 → 结束浮层 → 浮层内撤销复活
 - 全程无 `AndroidRuntime` 崩溃
 
 ## 说明
 
-- 模拟器无法验证真实触感与屏幕刷新率，建议在真机上再滑几下确认手感
+- 模拟器无法验证真实触感、音色与屏幕刷新率，建议在真机上再滑几下确认
 - 首次打开是“跟随系统”主题；想固定配色可在设置里切浅色/深色
-

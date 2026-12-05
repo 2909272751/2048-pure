@@ -23,15 +23,14 @@ import java.util.Locale;
 /** Programmatic, palette aware dialogs (no AppCompat, no XML needed). */
 final class Dialogs {
 
-    private static final int SIZE_MIN = 3;
-    private static final int SIZE_MAX = 8;
+    private static final int BOARD_SIZE = Store.BOARD_SIZE;
 
     interface SettingsCallback {
-        void onBoardSize(int size);
-
         void onTheme(int theme);
 
         void onHaptics(boolean enabled);
+
+        void onSound(boolean enabled);
 
         void onClearRecords();
     }
@@ -55,35 +54,6 @@ final class Dialogs {
         TextView title = text(activity, activity.getString(R.string.settings_title), 21f, palette.text);
         title.setTypeface(Ui.black());
         card.addView(title);
-
-        card.addView(section(activity, palette, R.string.section_board));
-        LinearLayout sizeRow = null;
-        for (int i = 0; i < SIZE_MAX - SIZE_MIN + 1; i++) {
-            final int size = SIZE_MIN + i;
-            if (i % 3 == 0) {
-                sizeRow = new LinearLayout(activity);
-                sizeRow.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rowParams.topMargin = Ui.dpi(activity, 8f);
-                card.addView(sizeRow, rowParams);
-            }
-            TextView chip = chip(activity, palette,
-                    activity.getString(R.string.board_size_item, size, size),
-                    size == store.boardSize());
-            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
-                    0, Ui.dpi(activity, 42f), 1f);
-            chipParams.setMargins(i % 3 == 0 ? 0 : Ui.dpi(activity, 8f), 0, 0, 0);
-            chip.setLayoutParams(chipParams);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    dialog.dismiss();
-                    callback.onBoardSize(size);
-                }
-            });
-            sizeRow.addView(chip);
-        }
 
         card.addView(section(activity, palette, R.string.section_theme));
         LinearLayout themeRow = new LinearLayout(activity);
@@ -115,46 +85,36 @@ final class Dialogs {
         }
 
         card.addView(section(activity, palette, R.string.section_feedback));
-        LinearLayout hapticsRow = new LinearLayout(activity);
-        hapticsRow.setOrientation(LinearLayout.HORIZONTAL);
-        hapticsRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams hapticsParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hapticsParams.topMargin = Ui.dpi(activity, 10f);
-        card.addView(hapticsRow, hapticsParams);
-
-        LinearLayout hapticsLabels = new LinearLayout(activity);
-        hapticsLabels.setOrientation(LinearLayout.VERTICAL);
-        TextView hapticsTitle = text(activity, activity.getString(R.string.haptics), 15f, palette.text);
-        hapticsTitle.setTypeface(Ui.medium());
-        hapticsLabels.addView(hapticsTitle);
-        hapticsLabels.addView(text(activity, activity.getString(R.string.haptics_desc), 12f, palette.textDim));
-        hapticsRow.addView(hapticsLabels, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        Switch toggle = new Switch(activity);
-        toggle.setChecked(store.haptics());
-        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                store.setHaptics(isChecked);
-                callback.onHaptics(isChecked);
-            }
-        });
-        hapticsRow.addView(toggle);
+        card.addView(toggleRow(activity, palette,
+                activity.getString(R.string.haptics),
+                activity.getString(R.string.haptics_desc),
+                store.haptics(),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        store.setHaptics(isChecked);
+                        callback.onHaptics(isChecked);
+                    }
+                }));
+        card.addView(toggleRow(activity, palette,
+                activity.getString(R.string.sound),
+                activity.getString(R.string.sound_desc),
+                store.sound(),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        store.setSound(isChecked);
+                        callback.onSound(isChecked);
+                    }
+                }));
 
         card.addView(section(activity, palette, R.string.section_stats));
         NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.getDefault());
-        for (int size = SIZE_MIN; size <= SIZE_MAX; size++) {
-            long best = stats.bestScore(size);
-            if (best <= 0L) {
-                continue;
-            }
-            String value = activity.getString(R.string.stat_size_value,
-                    numbers.format(best), String.valueOf(stats.bestTile(size)));
-            card.addView(statRow(activity, palette,
-                    activity.getString(R.string.board_size_item, size, size), value));
-        }
+        card.addView(statRow(activity, palette,
+                activity.getString(R.string.board_size_item, BOARD_SIZE, BOARD_SIZE),
+                activity.getString(R.string.stat_size_value,
+                        numbers.format(stats.bestScore(BOARD_SIZE)),
+                        String.valueOf(stats.bestTile(BOARD_SIZE)))));
         card.addView(statRow(activity, palette, activity.getString(R.string.stat_games),
                 numbers.format(stats.gamesStarted)));
         card.addView(statRow(activity, palette, activity.getString(R.string.stat_wins),
@@ -302,6 +262,32 @@ final class Dialogs {
             window.setAttributes(params);
         }
         dialog.show();
+    }
+
+    private static View toggleRow(Activity activity, Palette palette, String title, String description,
+                                  boolean checked, CompoundButton.OnCheckedChangeListener listener) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Ui.dpi(activity, 12f);
+        row.setLayoutParams(params);
+
+        LinearLayout labels = new LinearLayout(activity);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        TextView heading = text(activity, title, 15f, palette.text);
+        heading.setTypeface(Ui.medium());
+        labels.addView(heading);
+        labels.addView(text(activity, description, 12f, palette.textDim));
+        row.addView(labels, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Switch toggle = new Switch(activity);
+        toggle.setChecked(checked);
+        toggle.setOnCheckedChangeListener(listener);
+        row.addView(toggle);
+        return row;
     }
 
     private static TextView text(Activity activity, CharSequence content, float sizeSp, int color) {

@@ -1,8 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">2048 Pure</string>
     <string name="app_name_short">2048</string>
-    <string name="subtitle">Goal %1$s · Unlimited undo</string>
 
     <string name="score">SCORE</string>
     <string name="best">BEST</string>
@@ -26,7 +25,6 @@
     <string name="confirm">OK</string>
 
     <string name="settings_title">Settings</string>
-    <string name="section_board">BOARD SIZE</string>
     <string name="section_theme">APPEARANCE</string>
     <string name="section_feedback">FEEDBACK</string>
     <string name="section_stats">STATISTICS</string>
@@ -38,6 +36,8 @@
 
     <string name="haptics">Haptics</string>
     <string name="haptics_desc">A light tap when tiles merge</string>
+    <string name="sound">Sound effects</string>
+    <string name="sound_desc">Soft tones for moves and merges</string>
 
     <string name="board_size_item">%1$d × %1$d</string>
     <string name="stat_best">Best score</string>
@@ -49,7 +49,7 @@
     <string name="stat_undos">Undos</string>
     <string name="stat_time">Play time</string>
 
-    <string name="about_text">v%1$s · No ads · No network · Collects nothing</string>
+    <string name="about_text">v%1$s</string>
     <string name="clear_records">Clear all records</string>
     <string name="clear_confirm">This clears every best score, the statistics and all saved boards. It cannot be undone.</string>
     <string name="close">CLOSE</string>
@@ -59,3 +59,4 @@
 
     <string name="board_description">%1$d by %2$d board, score %3$s, best %4$s</string>
 </resources>
+

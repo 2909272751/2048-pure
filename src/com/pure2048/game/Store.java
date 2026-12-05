@@ -35,10 +35,13 @@ public final class Store {
     public static final int THEME_LIGHT = 1;
     public static final int THEME_DARK = 2;
 
+    /** The game is classic 4x4 only. */
+    public static final int BOARD_SIZE = 4;
+
     private static final String PREFS = "pure2048";
     private static final String KEY_THEME = "theme";
-    private static final String KEY_SIZE = "board_size";
     private static final String KEY_HAPTICS = "haptics";
+    private static final String KEY_SOUND = "sound";
     private static final long SAVE_DELAY_MS = 450L;
     private static final long MAX_SAVE_BYTES = 32L * 1024L * 1024L;
 
@@ -123,14 +126,6 @@ public final class Store {
         }
     }
 
-    public int boardSize() {
-        return clamp(prefs.getInt(KEY_SIZE, 4), 3, 8);
-    }
-
-    public void setBoardSize(int size) {
-        prefs.edit().putInt(KEY_SIZE, clamp(size, 3, 8)).apply();
-    }
-
     public boolean haptics() {
         return prefs.getBoolean(KEY_HAPTICS, true);
     }
@@ -139,17 +134,25 @@ public final class Store {
         prefs.edit().putBoolean(KEY_HAPTICS, enabled).apply();
     }
 
+    public boolean sound() {
+        return prefs.getBoolean(KEY_SOUND, true);
+    }
+
+    public void setSound(boolean enabled) {
+        prefs.edit().putBoolean(KEY_SOUND, enabled).apply();
+    }
+
     // ----------------------------------------------------------------- saves
 
-    public Game loadGame(int size) {
-        File file = stateFile(size);
+    public Game loadGame() {
+        File file = stateFile(BOARD_SIZE);
         if (!file.exists()) {
             return null;
         }
         try {
             byte[] data = readAll(file);
             Game game = Game.read(new DataInputStream(new ByteArrayInputStream(data)));
-            return game.size() == size ? game : null;
+            return game.size() == BOARD_SIZE ? game : null;
         } catch (Exception corrupt) {
             file.delete();
             return null;

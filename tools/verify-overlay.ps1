@@ -1,18 +1,20 @@
-﻿# Exercises the end-game overlays: play a 3x3 board to a real game over,
-# check the overlay content, then resurrect the game from the overlay's undo.
+﻿# Exercises the end-game overlays on the classic 4x4 board: play a real game
+# to a game over, check the overlay content, then resurrect it from the overlay.
 
 param([int]$Port = 5558)
 
 $ErrorActionPreference = 'Continue'
 $project = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $project
+$apk = Join-Path $project 'dist\2048-Pure-1.1.0.apk'
 $sdk = ''
 $candidates = @()
 $candidates += Get-ChildItem $workspace -Directory -Force -ErrorAction SilentlyContinue |
     ForEach-Object { Join-Path $_.FullName '.android_build_tools' }
+$candidates += 'C:\AndroidSdkCli'
 foreach ($candidate in $candidates) {
-    if (Test-Path (Join-Path $candidate 'android-sdk\platform-tools\adb.exe')) {
-        $sdk = Join-Path $candidate 'android-sdk'
+    if (Test-Path (Join-Path $candidate 'platform-tools\adb.exe')) {
+        $sdk = $candidate
         break
     }
 }
@@ -75,59 +77,47 @@ function TapNode($node) {
     return $false
 }
 
-function TapText([string[]]$needles) {
-    $xml = UiDump 'tap'
-    $node = FindText $xml $needles
-    return (TapNode $node)
-}
-
 function Swipe([string]$direction) {
     $sizeText = (& $adb -s $serial shell wm size) -join ' '
     if ($sizeText -match '(\d+)x(\d+)') { $w = [int]$matches[1]; $h = [int]$matches[2] }
     else { $w = 1080; $h = 1920 }
     $cx = [int]($w / 2)
     $cy = [int]($h * 0.48)
-    $delta = [int]($w * 0.22)
+    $delta = [int]($w * 0.25)
     switch ($direction) {
-        'left'  { & $adb -s $serial shell input swipe ($cx + $delta) $cy ($cx - $delta) $cy 80 | Out-Null }
-        'right' { & $adb -s $serial shell input swipe ($cx - $delta) $cy ($cx + $delta) $cy 80 | Out-Null }
-        'up'    { & $adb -s $serial shell input swipe $cx ($cy + $delta) $cx ($cy - $delta) 80 | Out-Null }
-        'down'  { & $adb -s $serial shell input swipe $cx ($cy - $delta) $cx ($cy + $delta) 80 | Out-Null }
+        'left'  { & $adb -s $serial shell input swipe ($cx + $delta) $cy ($cx - $delta) $cy 70 | Out-Null }
+        'right' { & $adb -s $serial shell input swipe ($cx - $delta) $cy ($cx + $delta) $cy 70 | Out-Null }
+        'up'    { & $adb -s $serial shell input swipe $cx ($cy + $delta) $cx ($cy - $delta) 70 | Out-Null }
+        'down'  { & $adb -s $serial shell input swipe $cx ($cy - $delta) $cx ($cy + $delta) 70 | Out-Null }
     }
-    Start-Sleep -Milliseconds 240
+    Start-Sleep -Milliseconds 180
 }
 
-Write-Host '=== fresh install, 3x3 board ==='
-& $adb -s $serial install -r -d (Join-Path $project 'dist\2048-Pure-1.0.0.apk') 2>&1 | Out-Null
+Write-Host '=== fresh install, classic 4x4 ==='
+& $adb -s $serial install -r -d $apk 2>&1 | Out-Null
 & $adb -s $serial shell am force-stop com.pure2048.game | Out-Null
 & $adb -s $serial shell pm clear com.pure2048.game | Out-Null
 & $adb -s $serial logcat -c | Out-Null
 & $adb -s $serial shell am start -W -n com.pure2048.game/.MainActivity 2>&1 | Out-Null
 Start-Sleep -Seconds 3
-& $adb -s $serial shell input tap 875 1814 | Out-Null
-Start-Sleep -Milliseconds 900
-if (-not (TapText @('3 × 3'))) { throw 'could not pick 3x3' }
-Start-Sleep -Seconds 1
 
 Write-Host '=== play until the board is full ==='
 $won = $false
 $over = $false
 $dirs = @('left', 'up', 'right', 'down')
-$round = 0
-for ($i = 0; $i -lt 160 -and -not $over; $i++) {
+for ($i = 0; $i -lt 900 -and -not $over; $i++) {
     Swipe $dirs[$i % 4]
-    if ($i % 2 -eq 1) {
+    if ($i % 6 -eq 5) {
         $xml = UiDump ('play-' + $i)
         if (-not $won -and (FindText $xml @('TARGET REACHED', '达成目标'))) {
             $won = $true
-            Check 'win overlay appeared at 512' $true ''
-            TapText @('KEEP GOING', '继续挑战') | Out-Null
+            Check 'win overlay appeared at 2048' $true ''
+            TapNode (FindText $xml @('KEEP GOING', '继续挑战')) | Out-Null
             Start-Sleep -Milliseconds 700
         }
         if (FindText $xml @('GAME OVER', '游戏结束')) {
             $over = $true
         }
-        $round++
     }
 }
 Start-Sleep -Milliseconds 800
@@ -156,6 +146,4 @@ Write-Host ''
 Write-Host ('checks=' + $script:checks + ' failures=' + $script:failures)
 if ($script:failures -gt 0) { exit 1 }
 Write-Host 'OVERLAY CHECKS PASSED' -ForegroundColor Green
-
-
 

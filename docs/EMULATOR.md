@@ -1,4 +1,4 @@
-# 本机无头模拟器（已保留，可直接复用）
+﻿# 本机无头模拟器（已保留，可直接复用）
 
 这台机器没有可渲染的桌面会话（整屏截图是白的），但模拟器内部可以正常合成并截图。
 验证用 Android 14（google_apis 完整镜像）、1080×1920、420dpi，端口 **5558**。
@@ -57,5 +57,6 @@ powershell -ExecutionPolicy Bypass -File tools\verify-app.ps1
 powershell -ExecutionPolicy Bypass -File tools\verify-overlay.ps1
 ```
 
-前者 22 项（冷启动、计分、撤回、设置、5×5、深色主题、偏好落盘、强杀重启恢复），
-后者 6 项（3×3 死局 → 结束浮层 → 浮层内撤销复活）。UI 树证据在 `docs/evidence/`。
+前者 22 项（冷启动、计分、撤回、设置、音效开关落盘、深色主题、强杀重启恢复），
+后者 6 项（4×4 死局 → 结束浮层 → 浮层内撤销复活）。UI 树证据在 `docs/evidence/`。
+

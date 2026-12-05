@@ -34,17 +34,16 @@ import java.util.Locale;
  */
 public final class MainActivity extends Activity implements BoardView.Listener {
 
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.1.0";
 
     private Store store;
     private Stats stats;
     private Game game;
     private Palette palette;
-    private int restoredSize;
+    private Sfx sfx;
 
     private LinearLayout root;
     private TextView title;
-    private TextView subtitle;
     private LinearLayout scoreChip;
     private LinearLayout bestChip;
     private TextView scoreValue;
@@ -82,14 +81,14 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         applyInsets();
 
         stats = store.loadStats();
-        restoredSize = store.boardSize();
-        game = store.loadGame(restoredSize);
+        game = store.loadGame();
         boolean fresh = game == null;
         if (fresh) {
-            game = new Game(restoredSize);
+            game = new Game(Store.BOARD_SIZE);
             stats.gameStarted();
         }
 
+        sfx = new Sfx(this);
         board.setPalette(palette);
         board.setListener(this);
         board.setBoardSize(game.size());
@@ -115,7 +114,6 @@ public final class MainActivity extends Activity implements BoardView.Listener {
     private void bindViews() {
         root = findViewById(R.id.root);
         title = findViewById(R.id.title);
-        subtitle = findViewById(R.id.subtitle);
         scoreChip = findViewById(R.id.score_chip);
         bestChip = findViewById(R.id.best_chip);
         scoreValue = findViewById(R.id.score_value);
@@ -161,7 +159,6 @@ public final class MainActivity extends Activity implements BoardView.Listener {
     private void applyPalette() {
         root.setBackgroundColor(palette.bg);
         title.setTextColor(palette.text);
-        subtitle.setTextColor(palette.textDim);
         scoreChip.setBackground(Ui.rounded(palette.chipBg, Ui.dp(this, 14f)));
         bestChip.setBackground(Ui.rounded(palette.chipBg, Ui.dp(this, 14f)));
         ((TextView) findViewById(R.id.score_label)).setTextColor(palette.chipLabel);
@@ -283,6 +280,11 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         if (result.gained > 0) {
             board.showScoreFloat(result.gained, result.mergeCount > 0 ? result.mergeDsts[0] : -1);
             haptic();
+            if (store.sound()) {
+                sfx.playMerge();
+            }
+        } else if (store.sound()) {
+            sfx.playMove();
         }
         stats.moved(result.gained, game.maxTile(), game.size());
         if (!wasWon && game.isWon()) {
@@ -317,7 +319,6 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         undoButton.setText(undos > 0 ? getString(R.string.undo_count, undos) : getString(R.string.undo));
         undoButton.setEnabled(undos > 0);
         undoButton.setAlpha(undos > 0 ? 1f : 0.45f);
-        subtitle.setText(getString(R.string.subtitle, numbers.format(game.target())));
         if (withPulse) {
             pulse(scoreChip);
         }
@@ -488,8 +489,8 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         }
         Dialogs.settings(this, palette, store, stats, new Dialogs.SettingsCallback() {
             @Override
-            public void onBoardSize(int size) {
-                switchBoardSize(size);
+            public void onSound(boolean enabled) {
+                // Saved by the sheet already; nothing else to do.
             }
 
             @Override
@@ -510,39 +511,10 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         });
     }
 
-    private void switchBoardSize(int size) {
-        if (size == game.size()) {
-            return;
-        }
-        store.saveGame(game);
-        store.saveStats(stats);
-        store.flush();
-        store.setBoardSize(size);
-        restoredSize = size;
-
-        Game loaded = store.loadGame(size);
-        if (loaded != null) {
-            game = loaded;
-            board.setBoardSize(size);
-            board.setBoard(game.cellsCopy());
-        } else {
-            game = new Game(size);
-            stats.gameStarted();
-            board.setBoardSize(size);
-            board.setBoardAnimated(game.cellsCopy());
-            store.saveStats(stats);
-        }
-        hideOverlay();
-        board.setContentDescription(describeBoard());
-        refreshHud(false);
-        store.saveGame(game);
-    }
-
     private void clearRecords() {
         store.clearAll();
         stats = new Stats();
-        int size = game.size();
-        game = new Game(size);
+        game = new Game(Store.BOARD_SIZE);
         board.setBoardAnimated(game.cellsCopy());
         hideOverlay();
         refreshHud(false);
@@ -557,6 +529,14 @@ public final class MainActivity extends Activity implements BoardView.Listener {
     protected void onResume() {
         super.onResume();
         resumedAt = SystemClock.elapsedRealtime();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (sfx != null) {
+            sfx.release();
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -662,3 +642,4 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         vibrator.vibrate(VibrationEffect.createOneShot(9L, VibrationEffect.DEFAULT_AMPLITUDE));
     }
 }
+

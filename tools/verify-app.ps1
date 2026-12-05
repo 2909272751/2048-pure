@@ -1,6 +1,6 @@
 ﻿# Behavioural verification on the emulator using the UI Automator tree.
 # The host desktop session does not render, so screenshots are unavailable;
-# assertions are made against real view state (resource ids, texts, focus).
+# assertions are made against real view state (resource ids, texts, prefs).
 param(
     [string]$Apk = '',
     [int]$Port = 5558
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Continue'
 $project = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $project
 if ($Apk -eq '') {
-    $Apk = Join-Path $project 'dist\2048-Pure-1.0.0.apk'
+    $Apk = Join-Path $project 'dist\2048-Pure-1.1.0.apk'
 }
 
 $sdk = ''
@@ -18,9 +18,10 @@ $candidates = @()
 $candidates += Get-ChildItem $workspace -Directory -Force -ErrorAction SilentlyContinue |
     ForEach-Object { Join-Path $_.FullName '.android_build_tools' }
 if ($env:ANDROID_SDK_ROOT) { $candidates += $env:ANDROID_SDK_ROOT }
+$candidates += 'C:\AndroidSdkCli'
 foreach ($candidate in $candidates) {
-    if (Test-Path (Join-Path $candidate 'android-sdk\platform-tools\adb.exe')) {
-        $sdk = Join-Path $candidate 'android-sdk'
+    if (Test-Path (Join-Path $candidate 'platform-tools\adb.exe')) {
+        $sdk = $candidate
         break
     }
 }
@@ -110,10 +111,6 @@ function TapAnyText([string[]]$needles, [switch]$Exact) {
         }
     }
     Write-Host ('  [!!] none of these texts found: ' + ($needles -join ' / '))
-    if ($xml) {
-        $texts = @($xml.SelectNodes('//node') | Where-Object { $_.text } | ForEach-Object { [string]$_.text })
-        Write-Host ('       visible: ' + (($texts | Select-Object -First 25) -join ' | '))
-    }
     return $false
 }
 
@@ -163,6 +160,7 @@ $xml = UiDump '01-launch'
 Check 'app is frontmost' ((& $adb -s $serial shell "dumpsys window | grep mCurrentFocus") -join '' -match 'com.pure2048.game') 'focus not on app'
 Check 'score starts at 0' ((TextOf $xml 'score_value') -eq '0') ('score=' + (TextOf $xml 'score_value'))
 Check 'undo disabled at start' ((TextOf $xml 'undo') -match '^(UNDO|撤销)$') ('undo=' + (TextOf $xml 'undo'))
+Check 'no marketing subtitle' (($null -eq (NodeByText $xml 'Goal')) -and ($null -eq (NodeByText $xml '目标'))) 'subtitle still present'
 
 Write-Host '=== play 10 swipes ==='
 foreach ($direction in @('left', 'up', 'right', 'down', 'left', 'up', 'left', 'down', 'right', 'up')) {
@@ -188,33 +186,22 @@ TapId 'settings' | Out-Null
 Start-Sleep -Milliseconds 1000
 $xml = UiDump '04-settings'
 Check 'settings dialog opened' (($null -ne (NodeByText $xml '设置' -Exact)) -or ($null -ne (NodeByText $xml 'Settings' -Exact))) 'no dialog title'
-Check 'board size choices present' (($null -ne (NodeByText $xml '3 × 3' -Exact)) -and ($null -ne (NodeByText $xml '8 × 8' -Exact))) 'size chips missing'
+Check 'board size choices removed' (($null -eq (NodeByText $xml '3 × 3')) -and ($null -eq (NodeByText $xml '5 × 5'))) 'size chips still present'
 Check 'theme choices present' (($null -ne (NodeByText $xml 'Dark' -Exact)) -or ($null -ne (NodeByText $xml '深色' -Exact))) 'theme chips missing'
+$switches = @($xml.SelectNodes('//node') | Where-Object { [string]$_.class -eq 'android.widget.Switch' })
+Check 'haptics + sound switches present' ($switches.Count -ge 2) ('switches=' + $switches.Count)
 
-Write-Host '=== switch to 5x5 ==='
-if (-not (TapAnyText @('5 × 5') -Exact)) { $script:failures++ }
-Start-Sleep -Seconds 1
-$xml = UiDump '05-board5'
-Check 'target updated to 4096' ((NodeByText $xml '4,096') -ne $null) 'subtitle did not show 4,096'
-Check 'no crash after size switch' ((CrashCount) -eq 0) 'AndroidRuntime error'
-
-Write-Host '=== play on 5x5 ==='
-foreach ($direction in @('left', 'up', 'right', 'down')) {
-    Swipe $direction
-}
+Write-Host '=== toggle sound off ==='
+TapNode $switches[1] 'sound switch' | Out-Null
 Start-Sleep -Milliseconds 700
-$xml = UiDump '06-board5-play'
-$scoreFive = TextOf $xml 'score_value'
-Check 'score gained on 5x5' ([int]$scoreFive -gt 0) ('score=' + $scoreFive)
+Check 'no crash after sound toggle' ((CrashCount) -eq 0) 'AndroidRuntime error'
 
 Write-Host '=== dark theme ==='
-TapId 'settings' | Out-Null
-Start-Sleep -Milliseconds 900
-if (-not (TapAnyText @('Dark', '深色') -Exact)) { $script:failures++ }
+TapAnyText @('Dark', '深色') -Exact | Out-Null
 Start-Sleep -Seconds 3
-$xml = UiDump '07-dark'
+$xml = UiDump '05-dark'
 Check 'app survived theme recreate' ((& $adb -s $serial shell "dumpsys window | grep mCurrentFocus") -join '' -match 'com.pure2048.game') 'app not focused after recreate'
-Check 'score preserved across recreate' ((TextOf $xml 'score_value') -eq $scoreFive) ('expected=' + $scoreFive + ' actual=' + (TextOf $xml 'score_value'))
+Check 'score preserved across recreate' ((TextOf $xml 'score_value') -eq $scoreAfterUndo) ('expected=' + $scoreAfterUndo + ' actual=' + (TextOf $xml 'score_value'))
 Check 'no crash after theme switch' ((CrashCount) -eq 0) 'AndroidRuntime error'
 
 Write-Host '=== persisted preferences + saves ==='
@@ -224,10 +211,10 @@ Start-Sleep -Seconds 1
 $prefs = ((& $adb -s $serial shell cat /data/data/com.pure2048.game/shared_prefs/pure2048.xml 2>&1) -join "`n")
 Set-Content -Path (Join-Path $evidence 'shared_prefs.xml') -Value $prefs -Encoding UTF8
 Check 'theme preference persisted as dark' ($prefs -match 'name="theme" value="2"') 'theme pref missing'
-Check 'board size preference persisted as 5' ($prefs -match 'name="board_size" value="5"') 'size pref missing'
+Check 'sound preference persisted as off' ($prefs -match 'name="sound" value="false"') 'sound pref missing'
 $saves = ((& $adb -s $serial shell ls -l /data/data/com.pure2048.game/files /data/data/com.pure2048.game/files/games 2>&1) -join "`n")
 Set-Content -Path (Join-Path $evidence 'files.txt') -Value $saves -Encoding UTF8
-Check 'board save file exists' ($saves -match 'state_5\.bin') 'state_5.bin missing'
+Check '4x4 board save exists' ($saves -match 'state_4\.bin') 'state_4.bin missing'
 Check 'stats file exists' ($saves -match 'stats\.bin') 'stats.bin missing'
 
 Write-Host '=== persistence across process death ==='
@@ -235,9 +222,9 @@ Write-Host '=== persistence across process death ==='
 Start-Sleep -Milliseconds 800
 & $adb -s $serial shell am start -W -n com.pure2048.game/.MainActivity 2>&1 | Out-Null
 Start-Sleep -Seconds 3
-$xml = UiDump '08-restore'
+$xml = UiDump '06-restore'
 $scoreRestored = TextOf $xml 'score_value'
-Check 'score restored after cold start' ($scoreRestored -eq $scoreFive) ('expected=' + $scoreFive + ' actual=' + $scoreRestored)
+Check 'score restored after cold start' ($scoreRestored -eq $scoreAfterUndo) ('expected=' + $scoreAfterUndo + ' actual=' + $scoreRestored)
 Check 'undo history restored' ((TextOf $xml 'undo') -match '\d+') ('undo=' + (TextOf $xml 'undo'))
 Check 'still no crashes' ((CrashCount) -eq 0) 'AndroidRuntime error'
 

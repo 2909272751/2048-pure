@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">2048 纯净版</string>
     <string name="app_name_short">2048</string>
-    <string name="subtitle">目标 %1$s · 无限撤回</string>
 
     <string name="score">分数</string>
     <string name="best">最高</string>
@@ -26,7 +25,6 @@
     <string name="confirm">确定</string>
 
     <string name="settings_title">设置</string>
-    <string name="section_board">棋盘大小</string>
     <string name="section_theme">外观</string>
     <string name="section_feedback">反馈</string>
     <string name="section_stats">统计</string>
@@ -38,6 +36,8 @@
 
     <string name="haptics">震动反馈</string>
     <string name="haptics_desc">合并方块时轻震一下</string>
+    <string name="sound">音效</string>
+    <string name="sound_desc">移动与合并时的轻音效</string>
 
     <string name="board_size_item">%1$d × %1$d</string>
     <string name="stat_best">最高分</string>
@@ -49,7 +49,7 @@
     <string name="stat_undos">撤回次数</string>
     <string name="stat_time">游戏时长</string>
 
-    <string name="about_text">v%1$s · 无广告 · 无需联网 · 不收集任何数据</string>
+    <string name="about_text">v%1$s</string>
     <string name="clear_records">清除全部记录</string>
     <string name="clear_confirm">将清除最高分、统计以及所有棋盘的存档，此操作不可撤销。</string>
     <string name="close">关闭</string>
