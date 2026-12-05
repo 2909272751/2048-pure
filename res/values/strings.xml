@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">2048 纯净版</string>
+    <string name="app_name_short">2048</string>
+    <string name="subtitle">目标 %1$s · 无限撤回</string>
+
+    <string name="score">分数</string>
+    <string name="best">最高</string>
+
+    <string name="undo">撤销</string>
+    <string name="undo_count">撤销 · %1$d</string>
+    <string name="new_game">新游戏</string>
+    <string name="settings">设置</string>
+
+    <string name="game_over">游戏结束</string>
+    <string name="game_over_message">没有可以移动的方块了</string>
+    <string name="win_title">达成目标</string>
+    <string name="win_message">你合成了 %1$s</string>
+    <string name="continue_playing">继续挑战</string>
+    <string name="restart">重新开始</string>
+    <string name="undo_one">撤销一步</string>
+    <string name="this_score">本局得分</string>
+
+    <string name="new_game_confirm">当前进度会被清空，确定开始新游戏吗？</string>
+    <string name="cancel">取消</string>
+    <string name="confirm">确定</string>
+
+    <string name="settings_title">设置</string>
+    <string name="section_board">棋盘大小</string>
+    <string name="section_theme">外观</string>
+    <string name="section_feedback">反馈</string>
+    <string name="section_stats">统计</string>
+    <string name="section_about">关于</string>
+
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+
+    <string name="haptics">震动反馈</string>
+    <string name="haptics_desc">合并方块时轻震一下</string>
+
+    <string name="board_size_item">%1$d × %1$d</string>
+    <string name="stat_best">最高分</string>
+    <string name="stat_best_tile">最大方块</string>
+    <string name="stat_size_value">最高 %1$s · 最大 %2$s</string>
+    <string name="stat_games">开局次数</string>
+    <string name="stat_wins">达成目标</string>
+    <string name="stat_moves">总步数</string>
+    <string name="stat_undos">撤回次数</string>
+    <string name="stat_time">游戏时长</string>
+
+    <string name="about_text">v%1$s · 无广告 · 无需联网 · 不收集任何数据</string>
+    <string name="clear_records">清除全部记录</string>
+    <string name="clear_confirm">将清除最高分、统计以及所有棋盘的存档，此操作不可撤销。</string>
+    <string name="close">关闭</string>
+
+    <string name="new_record">新纪录</string>
+    <string name="saved">进度已自动保存</string>
+
+    <string name="board_description">%1$d × %2$d 棋盘，当前分数 %3$s，最高分 %4$s</string>
+</resources>

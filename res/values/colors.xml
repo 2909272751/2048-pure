@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_light">#FAF8EF</color>
+    <color name="bg_dark">#171614</color>
+    <color name="bar_light">#FAF8EF</color>
+    <color name="bar_dark">#171614</color>
+
+    <!-- Resolved per configuration: values/ is light, values-night/ is dark. -->
+    <color name="bg_theme">@color/bg_light</color>
+    <color name="bar_theme">@color/bar_light</color>
+
+    <color name="ic_launcher_background">#BBADA0</color>
+</resources>

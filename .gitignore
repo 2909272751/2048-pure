@@ -1,0 +1,17 @@
+# Build output
+out/
+dist/
+
+# Local signing material (never published)
+keystore/
+
+# Emulator / local runtime state
+.android-home/
+
+# Logs and generated UI dumps
+*.log
+docs/evidence/
+
+# OS noise
+Thumbs.db
+.DS_Store

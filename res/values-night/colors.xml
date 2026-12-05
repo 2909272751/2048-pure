@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_theme">@color/bg_dark</color>
+    <color name="bar_theme">@color/bar_dark</color>
+</resources>

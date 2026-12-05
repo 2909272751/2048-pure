@@ -1,0 +1,385 @@
+package com.pure2048.game;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.CompoundButton;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import com.pure2048.core.Stats;
+
+import java.text.NumberFormat;
+import java.util.Locale;
+
+/** Programmatic, palette aware dialogs (no AppCompat, no XML needed). */
+final class Dialogs {
+
+    private static final int SIZE_MIN = 3;
+    private static final int SIZE_MAX = 8;
+
+    interface SettingsCallback {
+        void onBoardSize(int size);
+
+        void onTheme(int theme);
+
+        void onHaptics(boolean enabled);
+
+        void onClearRecords();
+    }
+
+    private Dialogs() {
+    }
+
+    // -------------------------------------------------------------- settings
+
+    static void settings(final Activity activity, final Palette palette, final Store store,
+                         Stats stats, final SettingsCallback callback) {
+        final Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        final LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(palette.cardBg, Ui.dp(activity, 22f)));
+        int padH = Ui.dpi(activity, 22f);
+        card.setPadding(padH, Ui.dpi(activity, 18f), padH, Ui.dpi(activity, 16f));
+
+        TextView title = text(activity, activity.getString(R.string.settings_title), 21f, palette.text);
+        title.setTypeface(Ui.black());
+        card.addView(title);
+
+        card.addView(section(activity, palette, R.string.section_board));
+        LinearLayout sizeRow = null;
+        for (int i = 0; i < SIZE_MAX - SIZE_MIN + 1; i++) {
+            final int size = SIZE_MIN + i;
+            if (i % 3 == 0) {
+                sizeRow = new LinearLayout(activity);
+                sizeRow.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rowParams.topMargin = Ui.dpi(activity, 8f);
+                card.addView(sizeRow, rowParams);
+            }
+            TextView chip = chip(activity, palette,
+                    activity.getString(R.string.board_size_item, size, size),
+                    size == store.boardSize());
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                    0, Ui.dpi(activity, 42f), 1f);
+            chipParams.setMargins(i % 3 == 0 ? 0 : Ui.dpi(activity, 8f), 0, 0, 0);
+            chip.setLayoutParams(chipParams);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialog.dismiss();
+                    callback.onBoardSize(size);
+                }
+            });
+            sizeRow.addView(chip);
+        }
+
+        card.addView(section(activity, palette, R.string.section_theme));
+        LinearLayout themeRow = new LinearLayout(activity);
+        themeRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams themeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        themeParams.topMargin = Ui.dpi(activity, 8f);
+        card.addView(themeRow, themeParams);
+        String[] themeLabels = {
+                activity.getString(R.string.theme_system),
+                activity.getString(R.string.theme_light),
+                activity.getString(R.string.theme_dark)
+        };
+        for (int i = 0; i < themeLabels.length; i++) {
+            final int theme = i;
+            TextView chip = chip(activity, palette, themeLabels[i], store.theme() == theme);
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                    0, Ui.dpi(activity, 42f), 1f);
+            chipParams.setMargins(i == 0 ? 0 : Ui.dpi(activity, 8f), 0, 0, 0);
+            chip.setLayoutParams(chipParams);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialog.dismiss();
+                    callback.onTheme(theme);
+                }
+            });
+            themeRow.addView(chip);
+        }
+
+        card.addView(section(activity, palette, R.string.section_feedback));
+        LinearLayout hapticsRow = new LinearLayout(activity);
+        hapticsRow.setOrientation(LinearLayout.HORIZONTAL);
+        hapticsRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hapticsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hapticsParams.topMargin = Ui.dpi(activity, 10f);
+        card.addView(hapticsRow, hapticsParams);
+
+        LinearLayout hapticsLabels = new LinearLayout(activity);
+        hapticsLabels.setOrientation(LinearLayout.VERTICAL);
+        TextView hapticsTitle = text(activity, activity.getString(R.string.haptics), 15f, palette.text);
+        hapticsTitle.setTypeface(Ui.medium());
+        hapticsLabels.addView(hapticsTitle);
+        hapticsLabels.addView(text(activity, activity.getString(R.string.haptics_desc), 12f, palette.textDim));
+        hapticsRow.addView(hapticsLabels, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Switch toggle = new Switch(activity);
+        toggle.setChecked(store.haptics());
+        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                store.setHaptics(isChecked);
+                callback.onHaptics(isChecked);
+            }
+        });
+        hapticsRow.addView(toggle);
+
+        card.addView(section(activity, palette, R.string.section_stats));
+        NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.getDefault());
+        for (int size = SIZE_MIN; size <= SIZE_MAX; size++) {
+            long best = stats.bestScore(size);
+            if (best <= 0L) {
+                continue;
+            }
+            String value = activity.getString(R.string.stat_size_value,
+                    numbers.format(best), String.valueOf(stats.bestTile(size)));
+            card.addView(statRow(activity, palette,
+                    activity.getString(R.string.board_size_item, size, size), value));
+        }
+        card.addView(statRow(activity, palette, activity.getString(R.string.stat_games),
+                numbers.format(stats.gamesStarted)));
+        card.addView(statRow(activity, palette, activity.getString(R.string.stat_wins),
+                numbers.format(stats.gamesWon)));
+        card.addView(statRow(activity, palette, activity.getString(R.string.stat_moves),
+                numbers.format(stats.totalMoves)));
+        card.addView(statRow(activity, palette, activity.getString(R.string.stat_undos),
+                numbers.format(stats.undos)));
+        card.addView(statRow(activity, palette, activity.getString(R.string.stat_time),
+                duration(stats.playMillis)));
+
+        card.addView(section(activity, palette, R.string.section_about));
+        TextView about = text(activity,
+                activity.getString(R.string.about_text, MainActivity.VERSION), 12f, palette.textDim);
+        about.setLineSpacing(Ui.dp(activity, 3f), 1f);
+        card.addView(about);
+
+        LinearLayout buttons = new LinearLayout(activity);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams buttonsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonsParams.topMargin = Ui.dpi(activity, 20f);
+        card.addView(buttons, buttonsParams);
+
+        TextView clear = button(activity, palette, activity.getString(R.string.clear_records), false);
+        clear.setTextColor(palette.dark ? 0xFFE8A197 : 0xFFC0503F);
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                confirm(activity, palette,
+                        activity.getString(R.string.clear_records),
+                        activity.getString(R.string.clear_confirm),
+                        activity.getString(R.string.confirm),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                callback.onClearRecords();
+                            }
+                        });
+            }
+        });
+        buttons.addView(clear, new LinearLayout.LayoutParams(0,
+                Ui.dpi(activity, 48f), 1f));
+
+        TextView close = button(activity, palette, activity.getString(R.string.close), true);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(0,
+                Ui.dpi(activity, 48f), 1f);
+        closeParams.leftMargin = Ui.dpi(activity, 8f);
+        buttons.addView(close, closeParams);
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(false);
+        scroll.setClipToPadding(false);
+        scroll.addView(card, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dialog.setContentView(scroll);
+        dialog.setCanceledOnTouchOutside(true);
+        sizeAndShow(activity, dialog, card, 0.94f, 500f, 0.9f);
+    }
+
+    // --------------------------------------------------------------- confirm
+
+    static void confirm(final Activity activity, Palette palette, String title, String message,
+                        String positive, final Runnable onConfirm) {
+        final Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(palette.cardBg, Ui.dp(activity, 20f)));
+        int pad = Ui.dpi(activity, 22f);
+        card.setPadding(pad, pad, pad, Ui.dpi(activity, 16f));
+
+        TextView heading = text(activity, title, 18f, palette.text);
+        heading.setTypeface(Ui.black());
+        card.addView(heading);
+
+        TextView body = text(activity, message, 13f, palette.textDim);
+        body.setLineSpacing(Ui.dp(activity, 3f), 1f);
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bodyParams.topMargin = Ui.dpi(activity, 10f);
+        card.addView(body, bodyParams);
+
+        LinearLayout buttons = new LinearLayout(activity);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams buttonsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonsParams.topMargin = Ui.dpi(activity, 20f);
+        card.addView(buttons, buttonsParams);
+
+        TextView cancel = button(activity, palette, activity.getString(R.string.cancel), false);
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        buttons.addView(cancel, new LinearLayout.LayoutParams(0, Ui.dpi(activity, 46f), 1f));
+
+        TextView ok = button(activity, palette, positive, true);
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                onConfirm.run();
+            }
+        });
+        LinearLayout.LayoutParams okParams = new LinearLayout.LayoutParams(0,
+                Ui.dpi(activity, 46f), 1f);
+        okParams.leftMargin = Ui.dpi(activity, 8f);
+        buttons.addView(ok, okParams);
+
+        dialog.setContentView(card);
+        dialog.setCanceledOnTouchOutside(true);
+        sizeAndShow(activity, dialog, card, 0.86f, 360f, 0.85f);
+    }
+
+    // --------------------------------------------------------------- helpers
+
+    private static void sizeAndShow(Activity activity, Dialog dialog, View card,
+                                    float widthFraction, float maxWidthDp, float maxHeightFraction) {
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.dimAmount = 0.45f;
+            params.gravity = Gravity.CENTER;
+            int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+            int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
+            int width = Math.min((int) (screenWidth * widthFraction), Ui.dpi(activity, maxWidthDp));
+            params.width = width;
+            card.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            params.height = Math.min(card.getMeasuredHeight(),
+                    (int) (screenHeight * maxHeightFraction));
+            window.setAttributes(params);
+        }
+        dialog.show();
+    }
+
+    private static TextView text(Activity activity, CharSequence content, float sizeSp, int color) {
+        TextView view = new TextView(activity);
+        view.setText(content);
+        view.setTextSize(sizeSp);
+        view.setTextColor(color);
+        view.setIncludeFontPadding(false);
+        return view;
+    }
+
+    private static TextView section(Activity activity, Palette palette, int stringRes) {
+        TextView view = text(activity, activity.getString(stringRes), 10.5f, palette.textDim);
+        view.setTypeface(Ui.medium());
+        view.setLetterSpacing(0.12f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Ui.dpi(activity, 18f);
+        params.bottomMargin = Ui.dpi(activity, 6f);
+        view.setLayoutParams(params);
+        return view;
+    }
+
+    private static TextView chip(Activity activity, Palette palette, String label, boolean selected) {
+        TextView view = new TextView(activity);
+        view.setText(label);
+        view.setTextSize(14f);
+        view.setTypeface(Ui.medium());
+        view.setGravity(Gravity.CENTER);
+        view.setClickable(true);
+        view.setTextColor(selected ? 0xFF2A2015 : palette.text);
+        float radius = Ui.dp(activity, 12f);
+        view.setBackground(selected
+                ? Ui.ripple(palette.accent, radius, 0x33000000)
+                : Ui.ripple(palette.buttonAltBg, radius, palette.dark ? 0x33FFFFFF : 0x22000000));
+        return view;
+    }
+
+    private static TextView button(Activity activity, Palette palette, String label, boolean primary) {
+        TextView view = new TextView(activity);
+        view.setText(label);
+        view.setTextSize(14f);
+        view.setTypeface(Ui.medium());
+        view.setGravity(Gravity.CENTER);
+        view.setClickable(true);
+        view.setTextColor(primary ? palette.buttonText : palette.buttonAltText);
+        float radius = Ui.dp(activity, 14f);
+        view.setBackground(primary
+                ? Ui.ripple(palette.buttonBg, radius, palette.dark ? 0x33000000 : 0x33FFFFFF)
+                : Ui.ripple(palette.buttonAltBg, radius, palette.dark ? 0x33FFFFFF : 0x22000000));
+        return view;
+    }
+
+    private static LinearLayout statRow(Activity activity, Palette palette, String label, String value) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Ui.dpi(activity, 8f);
+        row.setLayoutParams(params);
+
+        TextView left = text(activity, label, 13f, palette.textDim);
+        TextView right = text(activity, value, 13f, palette.text);
+        right.setTypeface(Ui.medium());
+        row.addView(left, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(right);
+        return row;
+    }
+
+    static String duration(long millis) {
+        long seconds = Math.max(0L, millis) / 1000L;
+        long hours = seconds / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long secs = seconds % 60L;
+        if (hours > 0L) {
+            return String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, secs);
+        }
+        return String.format(Locale.getDefault(), "%d:%02d", minutes, secs);
+    }
+}
