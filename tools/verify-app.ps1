@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Continue'
 $project = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $project
 if ($Apk -eq '') {
-    $Apk = Join-Path $project 'dist\2048-Pure-1.1.0.apk'
+    $Apk = Join-Path $project 'dist\MiniGames-2.0.0.apk'
 }
 
 $sdk = ''

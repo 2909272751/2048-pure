@@ -1,6 +1,6 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">2048 Pure</string>
+    <string name="app_name">Mini Games</string>
     <string name="app_name_short">2048</string>
 
     <string name="score">SCORE</string>
@@ -58,5 +58,34 @@
     <string name="saved">Progress saved</string>
 
     <string name="board_description">%1$d by %2$d board, score %3$s, best %4$s</string>
+    <string name="home_title">Mini Games</string>
+    <string name="game_2048">2048</string>
+    <string name="game_sokoban">Sokoban</string>
+    <string name="game_klotski">Klotski</string>
+    <string name="game_jump">Jump Jump</string>
+    <string name="game_ball">Happy Balls</string>
+    <string name="game_2048_desc">Merge tiles</string>
+    <string name="game_sokoban_desc">Push boxes</string>
+    <string name="game_klotski_desc">Free Cao Cao</string>
+    <string name="game_jump_desc">Charge and hop</string>
+    <string name="game_ball_desc">Drop the ball</string>
+    <string name="back">BACK</string>
+    <string name="level_label">Level %1$d</string>
+    <string name="moves_label">Moves %1$d</string>
+    <string name="best_moves">Best %1$d</string>
+    <string name="retry">RETRY</string>
+    <string name="sokoban_win">LEVEL CLEAR</string>
+    <string name="next_level">NEXT LEVEL</string>
+    <string name="all_clear">ALL CLEAR</string>
+    <string name="play_again">PLAY AGAIN</string>
+    <string name="jump_hint">Hold to charge, release to jump</string>
+    <string name="ball_hint">Swipe sideways to rotate</string>
+    <string name="best_score">Best %1$d</string>
+    <string name="clear_all_confirm">This clears every game save and record. Continue?</string>
+    <string name="klotski_win">CAO CAO IS FREE</string>
+    <string name="haptics_strength">Vibration strength</string>
+    <string name="strength_light">Light</string>
+    <string name="strength_medium">Medium</string>
+    <string name="strength_strong">Strong</string>
 </resources>
 

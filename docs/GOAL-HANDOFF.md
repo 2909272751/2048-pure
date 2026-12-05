@@ -1,90 +1,87 @@
-# 2048 纯净版 — 施工记录（单一事实源）
+# 小游戏集合 — 施工记录（单一事实源）
 
 ## 当前状态
 
-- 引擎 `com.pure2048.core`：完成，JVM 全量测试通过。
-- Android UI：完成（经典 4×4、自定义棋盘动画、胜负浮层、设置弹窗、音效/震动开关）。
-- 存档：完成（单局存档、完整撤回历史、原子写入、进程重启恢复）。
-- 资源 / 主题 / 图标 / 中英文：完成。
-- 构建链路：完成（纯 aapt2 + javac + d8 + zipalign + apksigner，无 Gradle）。
-- 产物：`dist\2048-Pure-1.1.0.apk`（78 KB，v1/v2/v3 签名）。
-- 模拟器实跑：完成（Android 14，1080×1920，28 项行为检查全过，6 张界面截图）。
-- 真机实跑：**未做**（用户手机未连接）；模拟器已覆盖功能与视觉验证。
+- 应用已从单一 2048 改名为「小游戏集合」，首页为 5 张游戏卡片。
+- 2048 保持原有能力（4×4、无限撤回、自动存档、动画、统计）。
+- 新增：推箱子、华容道、跳一跳、欢乐球球，四款均可完整游玩并持久化最好成绩/进度。
+- 全局设置：主题、音效开关、震动开关 + **震动强度三档**。
+- 构建产物：`dist\MiniGames-2.0.0.apk`（约 106 KB，v1/v2/v3 签名，versionCode 3）。
+- 模拟器实跑：五款游戏逐一启动与操作验证通过；真机未测（用户手机未连接）。
 
 ## 版本记录
 
-### v1.1.0（当前）
+### v2.0.0（当前）
 
-- 只保留经典 4×4：删除尺寸选择、`boardSize` 偏好与多尺寸切换，存档固定 `state_4.bin`。
-- 新增音效开关：`Sfx` 运行时合成两个 WAV（移动短音 / 合并双音）交给 SoundPool，开关存 `sound` 偏好。
-- 删除首页副标题「目标 2048 · 无限撤回」；设置里的关于只保留版本号。
-- 回归：引擎 52,222 断言通过；模拟器 22 项功能 + 6 项浮层检查全过；`sound=false` 落盘。
+- 改名「小游戏集合」（`app_name`，桌面显示；包名保持 `com.pure2048.game` 以保留升级关系）。
+- 首页 `HomeActivity` + 自绘 `GameCard`（图标、名称、进度、无障碍描述）。
+- 推箱子：7 关、滑动手势、撤回/重来、过关弹窗、BFS 验证可解、进度存档。
+- 华容道：经典布局、拖动方块、撤回/重来、最少步数记录。
+- 跳一跳：蓄力条、抛物线、相机跟随、完美落点 +2、最高分。
+- 欢乐球球：旋转环塔、缝隙下落、橙色即死、连击计分（按公开玩法实现）。
+- 震动强度：`haptics` 开关 + `haptic_strength` 0/1/2（轻/中/强，默认强），
+  统一由 `Haptics` 工具类分发，2048 合并与各游戏操作共用。
+- 图标改为四色方块合集样式；英文卡片副标题缩短以避免截断。
+
+### v1.1.0
+
+- 只保留经典 4×4、移除尺寸选择；新增音效开关；移除首页宣传文案。
+- 震动强度是在 2.0.0 中补上的（用户反馈默认震动不明显）。
 
 ### v1.0.0（首版）
 
-- 6 种棋盘 3×3–8×8、无限撤回、主题、动画、自动存档。
+- 6 种棋盘、无限撤回、主题、动画、自动存档。
 
 ## 验证证据
 
-### 引擎
+### JVM 测试
 ```
-PASSED: 52222   FAILED: 0   TIME: 182 ms
-perf: 5841 moves, ~1 us/move
+PASSED: 52222   FAILED: 0        # 2048 + 统计
+GAME TESTS PASSED: 48   FAILED: 0 # 推箱子/华容道/跳一跳/欢乐球球（含 7 关 BFS 可解性）
 ```
-覆盖：合并链、跨空格合并、四方向、无效移动零副作用、逐步撤销一致性、
-生成概率 10%、胜利/死局判定、3–8 尺寸随机对局不变量（引擎仍支持，App 固定 4×4）、
-序列化往返、坏数据拒绝、同种子确定性、性能。
 
 ### 构建 / 签名
 ```
-Verifies
-Verified using v1 scheme (JAR signing): true
-Verified using v2 scheme (APK Signature Scheme v2): true
-Verified using v3 scheme (APK Signature Scheme v3): true
-package: name='com.pure2048.game' versionCode='2' versionName='1.1.0'
+APK OK -> dist\MiniGames-2.0.0.apk (106.4 KB)
+Verifies / v1 true / v2 true / v3 true
+package: name='com.pure2048.game' versionCode='3' versionName='2.0.0'
 minSdkVersion:'21'  targetSdkVersion:'35'
 uses-permission: name='android.permission.VIBRATE'
+application-label:'小游戏集合'  application-label-en:'Mini Games'
+launchable-activity: name='com.pure2048.game.HomeActivity'
 ```
 
-### 运行（模拟器 Android 14，端口 5558）
-```
-checks=22 failures=0   ALL CHECKS PASSED        (tools\verify-app.ps1)
-checks=6  failures=0   OVERLAY CHECKS PASSED    (tools\verify-overlay.ps1)
-```
-- 冷启动 → 分数 0、撤回禁用、无「目标/无限撤回」副标题
-- 10 次滑动 → 分数上升、`UNDO · N` 出现；点撤销 → 分数/历史变化
-- 设置弹窗 → 无尺寸选择；System/Light/Dark；震动 + 音效两个开关
-- 关闭音效 → `sound=false` 落盘；无崩溃
-- 切深色 → Activity 重建后分数保持，`theme=2` 落盘
-- `state_4.bin`、`stats.bin` 存在
-- `am force-stop` + 重启 → 分数与撤回次数完整恢复
-- 4×4 打到死局 → 结束浮层（本局得分、NEW GAME / UNDO MOVE）→ 浮层内撤销复活
+### 模拟器（Android 14，1080×1920，专用 AVD `mg_verify` / 端口 5560）
+- 首页渲染 5 张卡片，图标与进度正确（截图 `docs/shots/10-home.png`）
+- 2048：进入、滑动计分、返回正常（`11-2048.png`）
+- 推箱子：输入滑动、过关弹窗 `LEVEL CLEAR`、`NEXT LEVEL` 后进入第 2 关（`12-sokoban.png`）
+- 华容道：拖动一个兵后 `Moves 1`，方块与中文名渲染正确（`13-klotski.png`）
+- 跳一跳：蓄力 570 ms 落到平台，得分 2（`14-jump.png`）
+- 欢乐球球：连续滑动后得分 2（`15-ball.png`）
+- 设置：`Vibration strength` 的 Light / Medium / Strong 三档存在；
+  选择后 `shared_prefs` 落盘 `haptic_strength=2`（`16-settings.png`）
+- 推箱子进度落盘：`sokoban_solved=1`、`sokoban_level=1`
 - 全程 `logcat AndroidRuntime:E` 无输出
-
-### 截图
-`docs/shots/`：浅色主页、浅色对局、设置、深色主页、深色对局、结束浮层。
 
 ## 已被证伪的假设
 
-1. **aapt2 能处理中文路径** — 不能，`failed to open directory`。改为在
-   `%TEMP%\pure2048-build`（ASCII）构建。
-2. **aapt2 link 能读中文路径下的 android.jar** — 不能，同样复制进 ASCII 目录。
-3. **PowerShell 5.1 按 UTF-8 读无 BOM 脚本/文档** — 不会，按 ANSI 读；
-   脚本文档因此统一转 BOM 或读写时显式 `-Encoding UTF8`。
-4. **首版合并算法正确** — 错，未压缩空格，`[2,0,2,4]` 得到 `[2,2,4,0]`；已改为先压缩再合并。
-5. **随机对局 400 步必有 300 步有效** — 错，随机走法约 150 步死局；测试改为下到死局再撤销。
-6. **APKPure/APKCombo 可下载参考包** — 403；`web_fetch` provider 冲突不可用。
-7. **本机有现成模拟器** — 只有别的任务留下的 TV 模拟器（ysptv，5554，无触摸）。
-8. **aosp_atd 精简镜像可用于截图** — 不能，UI 树正常但 `screencap` 全黑；已删除该镜像。
-9. **`-gpu host` / `swiftshader` 可截图** — 都不能，全黑；必须 `hw.gpu.enabled=no`（`-gpu off`）。
-10. **桌面会话可截图** — 不能，整屏白色；只能靠模拟器内部 `screencap`。
-11. **avdmanager 能建手工解压镜像的 AVD** — 不能（缺 `package.xml`）；改为直接写 ini/config。
-12. **`Start-Process` 启动的模拟器能长期存活** — 不能，随调用进程回收；需后台作业运行。
-13. **`git push` 可用** — 不能，Windows schannel 报 `SEC_E_NO_CREDENTIALS`，SSH key 未注册；
-    发布改用 GitHub API（`tools/publish_release.py`）。
+1. **aapt2 能处理中文路径** — 不能；构建在 `%TEMP%\pure2048-build`（ASCII）中进行。
+2. **PowerShell 5.1 按 UTF-8 读写无 BOM 文件** — 不会；脚本与文档需显式 `-Encoding UTF8`，
+   Java 源码必须无 BOM（BOM 会让 javac 报“非法字符”）。
+3. **首版合并算法正确** — 错；未压缩空格导致 `[2,0,2,4]` 错误，已改为先压缩再合并。
+4. **aosp_atd 精简镜像可截图** — 不能；UI 树正常但 `screencap` 全黑，已删除该镜像。
+5. **`-gpu host` / `swiftshader` 可截图** — 都不能；必须 `hw.gpu.enabled=no`（`-gpu off`）。
+6. **同一台模拟器可以随时独占** — 不能；5558 被另一个会话并发使用（其应用会抢占前台、
+   `uiautomator dump` 会抓到别人的窗口），因此新建专用 AVD `mg_verify` + 端口 5560。
+7. **`Start-Process` 启动的模拟器能长期存活** — 不能；需作为后台作业运行。
+8. **`git push` 可用** — 不能；Windows schannel 报 `SEC_E_NO_CREDENTIALS`，SSH key 未注册；
+   发布改用 GitHub API（`tools/publish_release.py`）。
+9. **无头模拟器启动即有画面** — 错；首次开机可能停在启动闪屏/锁屏，需 `wm dismiss-keyguard`
+   并等待首帧；System UI 慢时会弹 ANR，用 `settings put global hide_error_dialogs 1` 规避。
 
 ## 下一步（按优先级）
 
-1. 真机安装确认（可选）：`adb install -r dist\2048-Pure-1.1.0.apk`，重点听音效、试震动、看手感。
-2. 若要上架：换正式 release keystore，规划 versionCode 递增与商店素材。
-3. 模拟器已关闭，镜像与 AVD 保留；复用方式见 `docs/EMULATOR.md`。
+1. 真机确认：安装 `dist\MiniGames-2.0.0.apk`，试五款游戏手感、音效与震动强度。
+2. 若要上架：换正式 release keystore、准备商店素材、规划 versionCode。
+3. 模拟器 `mg_verify` 与镜像已保留、进程需关闭；复用见 `docs/EMULATOR.md`。
+4. 可选增强：胜利浮层截图、欢乐球球更多环层皮肤、跳一跳完美连击提示。

@@ -1,62 +1,81 @@
-﻿# 本机无头模拟器（已保留，可直接复用）
+# 本机无头模拟器（验证用，已保留）
 
 这台机器没有可渲染的桌面会话（整屏截图是白的），但模拟器内部可以正常合成并截图。
-验证用 Android 14（google_apis 完整镜像）、1080×1920、420dpi，端口 **5558**。
+验证使用 Android 14（google_apis 完整镜像）、1080×1920、420dpi。
+
+> **端口 5558 上的模拟器被其他会话并发使用**（对方应用会抢占前台），
+> 本项目的验证一律使用专用 AVD **`mg_verify` / 端口 5560**。
 
 ## 组件位置
 
 | 组件 | 位置 |
 |---|---|
-| SDK / Emulator 37.2.13 | `C:\AndroidSdkCli`（含 `platform-tools`、`emulator`） |
+| SDK / Emulator 37.2.13 | `C:\AndroidSdkCli` |
 | 系统镜像 android-34 google_apis x86_64 | `C:\AndroidSdkCli\system-images\android-34\google_apis\x86_64\` |
-| AVD `pure2048_34` | `%TEMP%\pure2048-full\avd\`（2 核 / 2GB / `hw.gpu.enabled=no`） |
+| 原验证 AVD `pure2048_34` | `%TEMP%\pure2048-full\avd\`（端口 5558，可能被其他会话占用） |
+| 本项目专用 AVD `mg_verify` | `%TEMP%\pure2048-full\avd\`（端口 5560，2 核 / 3GB / `hw.gpu.enabled=no`） |
 
-> 早先下载的 `android-33 aosp_atd` 精简镜像**已删除**：它在本机永远合成不出像素
-> （UI 树正常、`screencap` 全黑），不能用于截图。
-
-## 一键脚本
+## 启动 / 停止
 
 ```powershell
-# 建 AVD（手写 config，绕过 avdmanager 对 package.xml 的依赖）
-powershell -ExecutionPolicy Bypass -File tools\emu.ps1 -Action setup
+$sdk = "C:\AndroidSdkCli"
+$base = Join-Path $env:TEMP 'pure2048-full'
+$env:ANDROID_SDK_ROOT = $sdk
+$env:ANDROID_HOME = $sdk
+$env:ANDROID_SDK_HOME = $base
+$env:ANDROID_AVD_HOME = "$base\avd"
+$env:ANDROID_USER_HOME = "$base\home\.android"
 
-# 启动（建议放到后台作业里，否则调用进程结束时模拟器可能被回收）
-powershell -ExecutionPolicy Bypass -File tools\emu.ps1 -Action start
+# 启动（放到后台作业里，否则调用进程结束会被回收）
+& "$sdk\emulator\emulator.exe" -avd mg_verify -port 5560 -no-window -no-audio `
+    -no-boot-anim -no-snapshot -gpu off -memory 3072 -cores 2 -no-metrics
 
-# 状态 / 停止（停止后镜像与 AVD 保留）
-powershell -ExecutionPolicy Bypass -File tools\emu.ps1 -Action status
-powershell -ExecutionPolicy Bypass -File tools\emu.ps1 -Action stop
+# 停止（只停这一个，不影响 5554/5558）
+& "$sdk\platform-tools\adb.exe" -s emulator-5560 emu kill
 ```
+
+## 首启后的固定动作
+
+```powershell
+$adb = "C:\AndroidSdkCli\platform-tools\adb.exe"
+& $adb -s emulator-5560 shell settings put global hide_error_dialogs 1
+& $adb -s emulator-5560 shell input keyevent KEYCODE_WAKEUP
+& $adb -s emulator-5560 shell wm dismiss-keyguard
+& $adb -s emulator-5560 shell svc power stayon true
+& $adb -s emulator-5560 shell settings put system screen_off_timeout 1800000
+```
+
+`hide_error_dialogs` 很关键：软件渲染下 System UI 经常 ANR，弹窗会把截图压暗。
 
 ## 截图
 
 ```powershell
-$adb = "C:\AndroidSdkCli\platform-tools\adb.exe"
-& $adb -s emulator-5558 shell screencap -p /sdcard/x.png
-& $adb -s emulator-5558 pull /sdcard/x.png docs\shots\x.png
+& $adb -s emulator-5560 shell screencap -p /sdcard/x.png
+& $adb -s emulator-5560 pull /sdcard/x.png "$env:TEMP\x.png"
 ```
 
-注意首次开机后 `System UI isn't responding` 的 ANR 弹窗（模拟器太慢所致，不是 App 问题），
-点 `Wait` 即可；本项目的截图都是在关掉它之后拍的。
+命令行里带中文路径时，Python 可能收到乱码；先 pull 到 ASCII 临时路径再 `Copy-Item`。
 
 ## 本机必须绕开的坑
 
-1. **必须用完整镜像**：aosp_atd 精简镜像 UI 树正常但截图全黑。
+1. **必须用完整镜像**：aosp_atd 精简镜像 UI 树正常但截图全黑，已删除。
 2. **必须关 GPU**：`hw.gpu.enabled=no` / `-gpu off`；`host` 与 `swiftshader` 均出黑图。
-3. **`ANDROID_SDK_HOME` 指向不可写的 `C:\Android`**，模拟器会因
-   `emu-last-feature-flags.protobuf.lock (error: 5)` 启动失败；必须覆盖到 `%TEMP%`。
-4. **中文路径**：aapt2 与 emulator 都打不开含中文的路径，AVD 与构建产物都放在 ASCII 目录。
-5. **`avdmanager` 不认手工解压的镜像**（缺 `package.xml`），故 AVD 由脚本直接写配置。
-6. **不要动 5554 上的 TV 模拟器（AVD `ysptv`）**，那是别的任务留下的；
-   本项目固定用 5558。
+3. **`ANDROID_SDK_HOME` 指向不可写的 `C:\Android`**，模拟器会因锁文件失败；覆盖到 `%TEMP%`。
+4. **中文路径**：aapt2 与 emulator 都打不开含中文的路径，构建与 AVD 都放在 ASCII 目录。
+5. **`avdmanager` 不认手工解压的镜像**（缺 `package.xml`），AVD 由脚本直接写配置。
+6. **并发会话**：5558 可能被其他会话占用，出现“前台是别的 App / dump 到别人的 UI”，
+   一律使用 5560 上的 `mg_verify`。
+7. **启动闪屏与锁屏**：`am start` 后至少等 4–6 秒再点按，否则点击会被闪屏吞掉。
+8. **`uiautomator dump` 偶发失败**：先 `rm /sdcard/ui.xml` 再 dump，失败就重试一次。
 
-## 行为验证
+## 行为验证脚本
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\verify-app.ps1
-powershell -ExecutionPolicy Bypass -File tools\verify-overlay.ps1
+# 2048 的 22 项行为检查（设置、音效、主题、持久化等）
+powershell -ExecutionPolicy Bypass -File tools\verify-app.ps1 -Port 5560
+
+# 2048 结束浮层 6 项
+powershell -ExecutionPolicy Bypass -File tools\verify-overlay.ps1 -Port 5560
 ```
 
-前者 22 项（冷启动、计分、撤回、设置、音效开关落盘、深色主题、强杀重启恢复），
-后者 6 项（4×4 死局 → 结束浮层 → 浮层内撤销复活）。UI 树证据在 `docs/evidence/`。
-
+五款游戏的逐项人工/脚本验证记录见 `docs/GOAL-HANDOFF.md` 与 `docs/shots/`。

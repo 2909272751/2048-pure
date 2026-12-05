@@ -1,4 +1,4 @@
-﻿"""Publishes the project to GitHub through the REST API.
+"""Publishes the project to GitHub through the REST API.
 
 `git push` cannot be used on this machine: git for Windows goes through
 schannel, which fails with SEC_E_NO_CREDENTIALS, and SSH keys are not
@@ -20,10 +20,10 @@ import urllib.request
 
 OWNER = "2909272751"
 REPO = "2048-pure"
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "1.1.0"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "2.0.0"
 TAG = "v" + VERSION
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APK = os.path.join(ROOT, "dist", "2048-Pure-" + VERSION + ".apk")
+APK = os.path.join(ROOT, "dist", "MiniGames-" + VERSION + ".apk")
 TOKEN = os.environ.get("GH_TOKEN", "")
 
 if not TOKEN:
@@ -172,22 +172,18 @@ def main():
     digest = hashlib.sha256(apk).hexdigest().upper()
     print("apk sha256", digest)
 
-    notes = f"""## 2048 纯净版 {TAG}
+    notes = f"""## 小游戏集合 {TAG}
 
-经典 4×4 的原生 Android 2048，安装包约 78 KB。
+一个零广告、无联网权限的原生小游戏合集，安装包约 110 KB。
 
-### 本次改动
-- 只保留经典 **4×4** 棋盘，移除了尺寸选择与多尺寸存档
-- 新增 **音效开关**：移动轻短音、合并双音，可完全静音
-- 移除首页「目标 2048 / 无限撤回」等宣传文案，设置里只保留版本号
-- 新增震动开关，与音效开关并列
-
-### 功能
-- **无限撤回**：内存中不限步数，重启后仍保留最近 600 步
-- 浅色 / 深色 / 跟随系统三档主题
-- 滑动 + 合成 + 新块动画，快速连划立即打断动画
-- 自动保存，进程被杀也不丢进度
-- 统计、达成 2048 继续挑战、死局浮层内直接撤销
+### 本版新增
+- 首页合集：2048、推箱子、华容道、跳一跳、欢乐球球
+- 推箱子：7 个手工关卡，滑动移动、撤回、重来，过关自动存档
+- 华容道：经典「横刀立马」布局，拖动方块，统计最少步数
+- 跳一跳：按住蓄力、抛物线起跳、完美落点加分
+- 欢乐球球：左右滑动旋转平台，让球从缝隙落下，橙色区域即死
+- 震动强度可调：轻 / 中 / 强，默认强
+- 统一设置：浅色 / 深色 / 跟随系统、音效开关、震动开关与强度
 
 ### 安装
 下载 APK 直接安装，需允许「未知来源」应用安装。要求 Android 5.0（API 21）及以上。
@@ -198,9 +194,9 @@ SHA-256  {digest}
 ```
 
 ### 验证
-- 引擎 52,222 条断言全部通过
-- 模拟器（Android 14）28 项行为检查全部通过，覆盖冷启动、计分、撤销、设置、音效开关落盘、深色主题、强杀重启恢复与结束浮层
-"""
+- 引擎 52,222 条断言 + 小游戏 48 项断言全部通过（含 7 个推箱子关卡的 BFS 可解性验证）
+- 模拟器（Android 14）逐游戏启动、操作与崩溃检查通过
+""" 
 
     status, release = api("POST", f"/repos/{OWNER}/{REPO}/releases", {
         "tag_name": TAG,
@@ -213,7 +209,7 @@ SHA-256  {digest}
     if status == 422:
         _, release = api("GET", f"/repos/{OWNER}/{REPO}/releases/tags/{TAG}")
 
-    asset_name = "2048-Pure-" + VERSION + ".apk"
+    asset_name = "MiniGames-" + VERSION + ".apk"
     upload_url = release["upload_url"].split("{")[0] + "?name=" + asset_name
     try:
         api("POST", "", raw=apk, base=upload_url,

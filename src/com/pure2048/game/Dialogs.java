@@ -30,6 +30,8 @@ final class Dialogs {
 
         void onHaptics(boolean enabled);
 
+        void onHapticStrength(int strength);
+
         void onSound(boolean enabled);
 
         void onClearRecords();
@@ -107,24 +109,27 @@ final class Dialogs {
                         callback.onSound(isChecked);
                     }
                 }));
+        card.addView(strengthRow(activity, palette, store, callback));
 
-        card.addView(section(activity, palette, R.string.section_stats));
-        NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.getDefault());
-        card.addView(statRow(activity, palette,
-                activity.getString(R.string.board_size_item, BOARD_SIZE, BOARD_SIZE),
-                activity.getString(R.string.stat_size_value,
-                        numbers.format(stats.bestScore(BOARD_SIZE)),
-                        String.valueOf(stats.bestTile(BOARD_SIZE)))));
-        card.addView(statRow(activity, palette, activity.getString(R.string.stat_games),
-                numbers.format(stats.gamesStarted)));
-        card.addView(statRow(activity, palette, activity.getString(R.string.stat_wins),
-                numbers.format(stats.gamesWon)));
-        card.addView(statRow(activity, palette, activity.getString(R.string.stat_moves),
-                numbers.format(stats.totalMoves)));
-        card.addView(statRow(activity, palette, activity.getString(R.string.stat_undos),
-                numbers.format(stats.undos)));
-        card.addView(statRow(activity, palette, activity.getString(R.string.stat_time),
-                duration(stats.playMillis)));
+        if (stats != null) {
+            card.addView(section(activity, palette, R.string.section_stats));
+            NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.getDefault());
+            card.addView(statRow(activity, palette,
+                    activity.getString(R.string.board_size_item, BOARD_SIZE, BOARD_SIZE),
+                    activity.getString(R.string.stat_size_value,
+                            numbers.format(stats.bestScore(BOARD_SIZE)),
+                            String.valueOf(stats.bestTile(BOARD_SIZE)))));
+            card.addView(statRow(activity, palette, activity.getString(R.string.stat_games),
+                    numbers.format(stats.gamesStarted)));
+            card.addView(statRow(activity, palette, activity.getString(R.string.stat_wins),
+                    numbers.format(stats.gamesWon)));
+            card.addView(statRow(activity, palette, activity.getString(R.string.stat_moves),
+                    numbers.format(stats.totalMoves)));
+            card.addView(statRow(activity, palette, activity.getString(R.string.stat_undos),
+                    numbers.format(stats.undos)));
+            card.addView(statRow(activity, palette, activity.getString(R.string.stat_time),
+                    duration(stats.playMillis)));
+        }
 
         card.addView(section(activity, palette, R.string.section_about));
         TextView about = text(activity,
@@ -180,6 +185,68 @@ final class Dialogs {
         dialog.setContentView(scroll);
         dialog.setCanceledOnTouchOutside(true);
         sizeAndShow(activity, dialog, card, 0.94f, 500f, 0.9f);
+    }
+
+    static void result(final Activity activity, Palette palette, String title, String message,
+                       String primaryLabel, final Runnable primary,
+                       String secondaryLabel, final Runnable secondary) {
+        final Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(palette.cardBg, Ui.dp(activity, 20f)));
+        int pad = Ui.dpi(activity, 22f);
+        card.setPadding(pad, pad, pad, Ui.dpi(activity, 16f));
+
+        TextView heading = text(activity, title, 20f, palette.text);
+        heading.setTypeface(Ui.black());
+        card.addView(heading);
+
+        TextView body = text(activity, message, 13f, palette.textDim);
+        body.setLineSpacing(Ui.dp(activity, 3f), 1f);
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bodyParams.topMargin = Ui.dpi(activity, 8f);
+        card.addView(body, bodyParams);
+
+        LinearLayout buttons = new LinearLayout(activity);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams buttonsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonsParams.topMargin = Ui.dpi(activity, 18f);
+        card.addView(buttons, buttonsParams);
+
+        TextView second = button(activity, palette, secondaryLabel, false);
+        second.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                if (secondary != null) {
+                    secondary.run();
+                }
+            }
+        });
+        buttons.addView(second, new LinearLayout.LayoutParams(0, Ui.dpi(activity, 46f), 1f));
+
+        TextView first = button(activity, palette, primaryLabel, true);
+        first.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                if (primary != null) {
+                    primary.run();
+                }
+            }
+        });
+        LinearLayout.LayoutParams firstParams = new LinearLayout.LayoutParams(0,
+                Ui.dpi(activity, 46f), 1f);
+        firstParams.leftMargin = Ui.dpi(activity, 8f);
+        buttons.addView(first, firstParams);
+
+        dialog.setContentView(card);
+        dialog.setCanceledOnTouchOutside(false);
+        sizeAndShow(activity, dialog, card, 0.86f, 380f, 0.85f);
     }
 
     // --------------------------------------------------------------- confirm
@@ -264,6 +331,58 @@ final class Dialogs {
         dialog.show();
     }
 
+    private static View strengthRow(final Activity activity, final Palette palette,
+                                    final Store store, final SettingsCallback callback) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Ui.dpi(activity, 10f);
+        row.setLayoutParams(params);
+
+        TextView label = text(activity, activity.getString(R.string.haptics_strength), 14f, palette.text);
+        label.setTypeface(Ui.medium());
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final String[] labels = {
+                activity.getString(R.string.strength_light),
+                activity.getString(R.string.strength_medium),
+                activity.getString(R.string.strength_strong)
+        };
+        final TextView[] chips = new TextView[labels.length];
+        final Runnable refresh = new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 0; i < chips.length; i++) {
+                    boolean selected = store.hapticStrength() == i;
+                    chips[i].setBackground(chipBackground(activity, palette, selected));
+                    chips[i].setTextColor(selected ? 0xFF2A2015 : palette.text);
+                }
+            }
+        };
+        for (int i = 0; i < labels.length; i++) {
+            final int strength = i;
+            TextView chip = chip(activity, palette, labels[i], store.hapticStrength() == i);
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                    Ui.dpi(activity, 52f), Ui.dpi(activity, 38f));
+            chipParams.leftMargin = Ui.dpi(activity, 6f);
+            chip.setLayoutParams(chipParams);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    store.setHapticStrength(strength);
+                    refresh.run();
+                    Haptics.fire(activity, store, Haptics.MERGE);
+                    callback.onHapticStrength(strength);
+                }
+            });
+            chips[i] = chip;
+            row.addView(chip);
+        }
+        return row;
+    }
+
     private static View toggleRow(Activity activity, Palette palette, String title, String description,
                                   boolean checked, CompoundButton.OnCheckedChangeListener listener) {
         LinearLayout row = new LinearLayout(activity);
@@ -311,6 +430,13 @@ final class Dialogs {
         return view;
     }
 
+    private static android.graphics.drawable.Drawable chipBackground(Activity activity, Palette palette, boolean selected) {
+        float radius = Ui.dp(activity, 12f);
+        return selected
+                ? Ui.ripple(palette.accent, radius, 0x33000000)
+                : Ui.ripple(palette.buttonAltBg, radius, palette.dark ? 0x33FFFFFF : 0x22000000);
+    }
+
     private static TextView chip(Activity activity, Palette palette, String label, boolean selected) {
         TextView view = new TextView(activity);
         view.setText(label);
@@ -320,9 +446,7 @@ final class Dialogs {
         view.setClickable(true);
         view.setTextColor(selected ? 0xFF2A2015 : palette.text);
         float radius = Ui.dp(activity, 12f);
-        view.setBackground(selected
-                ? Ui.ripple(palette.accent, radius, 0x33000000)
-                : Ui.ripple(palette.buttonAltBg, radius, palette.dark ? 0x33FFFFFF : 0x22000000));
+        view.setBackground(chipBackground(activity, palette, selected));
         return view;
     }
 
@@ -369,3 +493,5 @@ final class Dialogs {
         return String.format(Locale.getDefault(), "%d:%02d", minutes, secs);
     }
 }
+
+

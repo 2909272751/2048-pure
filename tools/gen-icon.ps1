@@ -1,10 +1,11 @@
-# Generates the launcher icons (legacy bitmaps + adaptive foreground) with GDI+.
-# Design: warm "board" tile with a golden 2048 block, matching the in-game palette.
+﻿# Generates the launcher icons for the mini game collection:
+# four coloured tiles on the warm board background.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $PSScriptRoot
 $res = Join-Path $root 'res'
+$colors = @('#F2B179', '#C0503F', '#6FA86F', '#5B8DB8')
 
 function New-RoundedPath([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
@@ -27,56 +28,36 @@ function Draw-Icon([string]$file, [int]$size, [bool]$round, [bool]$foreground) {
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    # Board coloured backdrop (skipped for adaptive foreground layers).
     if (-not $foreground) {
         $bg = New-Brush '#BBADA0'
         if ($round) {
             $g.FillEllipse($bg, 0, 0, $size - 1, $size - 1)
         } else {
-            $path = New-RoundedPath 0 0 $size $size ($size * 0.225)
+            $path = New-RoundedPath 0 0 $size $size ($size * 0.235)
             $g.FillPath($bg, $path)
             $path.Dispose()
         }
         $bg.Dispose()
     }
 
-    # Golden tile.
-    $inset = if ($foreground) { $size * 0.165 } else { $size * 0.185 }
-    $tileSize = $size - 2 * $inset
-    $tilePath = New-RoundedPath $inset $inset $tileSize $tileSize ($size * 0.115)
-    $tileBrush = New-Brush '#EDC22E'
-    $g.FillPath($tileBrush, $tilePath)
-    $tileBrush.Dispose()
-
-    # "2048" label, shrunk until it fits.
-    $text = '2048'
-    $fontSize = $tileSize * 0.36
-    $font = $null
-    $textSize = New-Object System.Drawing.SizeF(0, 0)
-    do {
-        if ($font -ne $null) { $font.Dispose() }
-        $font = New-Object System.Drawing.Font('Segoe UI', [float]$fontSize,
-            [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-        $textSize = $g.MeasureString($text, $font)
-        $fontSize -= [Math]::Max(1, $size * 0.004)
-    } while ($textSize.Width -gt $tileSize * 0.80 -and $fontSize -gt $size * 0.08)
-
-    $format = New-Object System.Drawing.StringFormat
-    $format.Alignment = [System.Drawing.StringAlignment]::Center
-    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
-    $rect = New-Object System.Drawing.RectangleF($inset, $inset, $tileSize, $tileSize)
-    $ink = New-Brush '#FBF6EC'
-    $g.DrawString($text, $font, $ink, $rect, $format)
+    # Four tiles in a 2x2 mosaic.
+    $tile = [int]($size * 0.30)
+    $gap = [int]($size * 0.075)
+    $total = $tile * 2 + $gap
+    $start = [int](($size - $total) / 2)
+    $xPos = @($start, $start + $tile + $gap, $start, $start + $tile + $gap)
+    $yPos = @($start, $start, $start + $tile + $gap, $start + $tile + $gap)
+    for ($i = 0; $i -lt 4; $i++) {
+        $brush = New-Brush $colors[$i]
+        $path = New-RoundedPath $xPos[$i] $yPos[$i] $tile $tile ($tile * 0.22)
+        $g.FillPath($brush, $path)
+        $path.Dispose()
+        $brush.Dispose()
+    }
 
     $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
-
-    $ink.Dispose()
-    $format.Dispose()
-    $font.Dispose()
-    $tilePath.Dispose()
     $g.Dispose()
     $bmp.Dispose()
 }
@@ -100,3 +81,4 @@ foreach ($entry in $legacy) {
 }
 
 Write-Host 'icons done'
+

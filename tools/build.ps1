@@ -9,8 +9,8 @@
 param(
     [string]$SdkRoot = '',
     [string]$JdkHome = '',
-    [string]$VersionName = '1.1.0',
-    [int]$VersionCode = 2,
+    [string]$VersionName = '2.0.0',
+    [int]$VersionCode = 3,
     [switch]$SkipTests,
     [switch]$SkipIcon,
     [string]$BuildToolsVersion = '',
@@ -158,17 +158,24 @@ if (-not $SkipTests) {
     Step 'Running engine tests on the JVM'
     $testOut = Join-Path $out 'test-classes'
     New-Item -ItemType Directory -Force -Path $testOut | Out-Null
-    $coreSources = @(Get-ChildItem (Join-Path $root 'src\com\pure2048\core') -Filter '*.java' |
-        ForEach-Object { $_.FullName })
-    $testSources = @(Get-ChildItem (Join-Path $root 'test\com\pure2048\core') -Filter '*.java' |
-        ForEach-Object { $_.FullName })
-    & $javac --release 8 -encoding UTF-8 -d $testOut @($coreSources + $testSources)
+    $testFiles = @()
+    $testFiles += Get-ChildItem (Join-Path $root 'src\com\pure2048\core') -Filter '*.java' |
+        ForEach-Object { $_.FullName }
+    $testFiles += Get-ChildItem (Join-Path $root 'src\com\pure2048\games') -Filter '*.java' |
+        ForEach-Object { $_.FullName }
+    $testFiles += Get-ChildItem (Join-Path $root 'test') -Recurse -Filter '*.java' |
+        ForEach-Object { $_.FullName }
+    & $javac --release 8 -encoding UTF-8 -d $testOut @testFiles
     if ($LASTEXITCODE -ne 0) {
         throw 'engine test compilation failed'
     }
     & $java -cp $testOut com.pure2048.core.TestMain
     if ($LASTEXITCODE -ne 0) {
         throw 'engine tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.GameTests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'mini game tests failed'
     }
 }
 
@@ -239,7 +246,7 @@ if (-not (Test-Path $keystore)) {
         throw 'keytool failed'
     }
 }
-$finalApk = Join-Path $work ('2048-Pure-' + $VersionName + '.apk')
+$finalApk = Join-Path $work ('MiniGames-' + $VersionName + '.apk')
 & $apksigner sign --ks $keystore --ks-key-alias pure2048 `
     --ks-pass ('pass:' + $storePass) --key-pass ('pass:' + $storePass) `
     --out $finalApk $aligned
@@ -258,7 +265,7 @@ $dist = Join-Path $project 'dist'
 if (-not (Test-Path $dist)) {
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
 }
-$published = Join-Path $dist ('2048-Pure-' + $VersionName + '.apk')
+$published = Join-Path $dist ('MiniGames-' + $VersionName + '.apk')
 Copy-Item $finalApk $published -Force
 if (-not (Test-Path $persistentKeystore)) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $persistentKeystore) | Out-Null
@@ -270,4 +277,6 @@ Step 'APK summary'
 $size = [Math]::Round((Get-Item $published).Length / 1KB, 1)
 Write-Host ''
 Write-Host ('APK OK  ->  ' + $published + '  (' + $size + ' KB)') -ForegroundColor Green
+
+
 

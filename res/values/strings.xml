@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">2048 纯净版</string>
+    <string name="app_name">小游戏集合</string>
     <string name="app_name_short">2048</string>
 
     <string name="score">分数</string>
@@ -58,4 +58,33 @@
     <string name="saved">进度已自动保存</string>
 
     <string name="board_description">%1$d × %2$d 棋盘，当前分数 %3$s，最高分 %4$s</string>
+    <string name="home_title">小游戏集合</string>
+    <string name="game_2048">2048</string>
+    <string name="game_sokoban">推箱子</string>
+    <string name="game_klotski">华容道</string>
+    <string name="game_jump">跳一跳</string>
+    <string name="game_ball">欢乐球球</string>
+    <string name="game_2048_desc">合并数字</string>
+    <string name="game_sokoban_desc">把箱子推到目标点</string>
+    <string name="game_klotski_desc">移开方块，助曹操脱身</string>
+    <string name="game_jump_desc">蓄力跳到下一块平台</string>
+    <string name="game_ball_desc">旋转平台，让球落下去</string>
+    <string name="back">返回</string>
+    <string name="level_label">第 %1$d 关</string>
+    <string name="moves_label">步数 %1$d</string>
+    <string name="best_moves">最少 %1$d 步</string>
+    <string name="retry">重来</string>
+    <string name="sokoban_win">过关</string>
+    <string name="next_level">下一关</string>
+    <string name="all_clear">全部通关</string>
+    <string name="play_again">再玩一次</string>
+    <string name="jump_hint">按住蓄力，松开起跳</string>
+    <string name="ball_hint">左右滑动旋转平台</string>
+    <string name="best_score">最高 %1$d</string>
+    <string name="clear_all_confirm">将清除所有游戏的存档与记录，确定吗？</string>
+    <string name="klotski_win">曹操脱身</string>
+    <string name="haptics_strength">震动强度</string>
+    <string name="strength_light">轻</string>
+    <string name="strength_medium">中</string>
+    <string name="strength_strong">强</string>
 </resources>

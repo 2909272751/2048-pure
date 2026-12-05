@@ -34,7 +34,7 @@ import java.util.Locale;
  */
 public final class MainActivity extends Activity implements BoardView.Listener {
 
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "2.0.0";
 
     private Store store;
     private Stats stats;
@@ -490,7 +490,9 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         Dialogs.settings(this, palette, store, stats, new Dialogs.SettingsCallback() {
             @Override
             public void onSound(boolean enabled) {
-                // Saved by the sheet already; nothing else to do.
+                if (enabled) {
+                    sfx.playMerge();
+                }
             }
 
             @Override
@@ -501,7 +503,13 @@ public final class MainActivity extends Activity implements BoardView.Listener {
 
             @Override
             public void onHaptics(boolean enabled) {
-                // Saved by the sheet already; nothing else to do.
+                // Saved by the sheet already; preview the new setting.
+                Haptics.fire(MainActivity.this, store, Haptics.MERGE);
+            }
+
+            @Override
+            public void onHapticStrength(int strength) {
+                // The sheet already previews the pulse.
             }
 
             @Override
@@ -619,22 +627,7 @@ public final class MainActivity extends Activity implements BoardView.Listener {
 
     @SuppressWarnings("deprecation")
     private void haptic() {
-        if (!store.haptics()) {
-            return;
-        }
-        try {
-            Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-            if (vibrator == null || !vibrator.hasVibrator()) {
-                return;
-            }
-            if (Build.VERSION.SDK_INT >= 26) {
-                vibrateModern(vibrator);
-            } else {
-                vibrator.vibrate(9L);
-            }
-        } catch (Throwable ignored) {
-            // Haptics are best effort.
-        }
+        Haptics.fire(this, store, Haptics.MERGE);
     }
 
     @TargetApi(26)
@@ -642,4 +635,5 @@ public final class MainActivity extends Activity implements BoardView.Listener {
         vibrator.vibrate(VibrationEffect.createOneShot(9L, VibrationEffect.DEFAULT_AMPLITUDE));
     }
 }
+
 

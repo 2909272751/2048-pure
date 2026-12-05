@@ -42,6 +42,7 @@ public final class Store {
     private static final String KEY_THEME = "theme";
     private static final String KEY_HAPTICS = "haptics";
     private static final String KEY_SOUND = "sound";
+    private static final String KEY_HAPTIC_STRENGTH = "haptic_strength";
     private static final long SAVE_DELAY_MS = 450L;
     private static final long MAX_SAVE_BYTES = 32L * 1024L * 1024L;
 
@@ -134,12 +135,73 @@ public final class Store {
         prefs.edit().putBoolean(KEY_HAPTICS, enabled).apply();
     }
 
+    /** 0 = light, 1 = medium, 2 = strong. */
+    public int hapticStrength() {
+        return clamp(prefs.getInt(KEY_HAPTIC_STRENGTH, 2), 0, 2);
+    }
+
+    public void setHapticStrength(int strength) {
+        prefs.edit().putInt(KEY_HAPTIC_STRENGTH, clamp(strength, 0, 2)).apply();
+    }
+
     public boolean sound() {
         return prefs.getBoolean(KEY_SOUND, true);
     }
 
     public void setSound(boolean enabled) {
         prefs.edit().putBoolean(KEY_SOUND, enabled).apply();
+    }
+    // ------------------------------------------------------------- mini games
+
+    public int sokobanLevel() {
+        return clamp(prefs.getInt("sokoban_level", 0), 0, 99);
+    }
+
+    public void setSokobanLevel(int level) {
+        prefs.edit().putInt("sokoban_level", Math.max(0, level)).apply();
+    }
+
+    public int sokobanSolvedMask() {
+        return prefs.getInt("sokoban_solved", 0);
+    }
+
+    public void setSokobanSolvedMask(int mask) {
+        prefs.edit().putInt("sokoban_solved", mask).apply();
+    }
+
+    public int klotskiBest() {
+        return prefs.getInt("klotski_best", 0);
+    }
+
+    public void setKlotskiBest(int moves) {
+        prefs.edit().putInt("klotski_best", Math.max(0, moves)).apply();
+    }
+
+    public int jumpBest() {
+        return prefs.getInt("jump_best", 0);
+    }
+
+    public void setJumpBest(int score) {
+        prefs.edit().putInt("jump_best", Math.max(0, score)).apply();
+    }
+
+    public int ballBest() {
+        return prefs.getInt("ball_best", 0);
+    }
+
+    public void setBallBest(int score) {
+        prefs.edit().putInt("ball_best", Math.max(0, score)).apply();
+    }
+
+    /** Wipes high scores and level progress but keeps theme/sound preferences. */
+    public void resetGameRecords() {
+        prefs.edit()
+                .putInt("sokoban_level", 0)
+                .putInt("sokoban_solved", 0)
+                .putInt("klotski_best", 0)
+                .putInt("jump_best", 0)
+                .putInt("ball_best", 0)
+                .apply();
     }
 
     // ----------------------------------------------------------------- saves
@@ -332,3 +394,5 @@ public final class Store {
         }
     }
 }
+
+
