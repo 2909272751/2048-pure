@@ -153,6 +153,10 @@ public final class BallDrop {
         return value;
     }
 
+    public boolean gapAligned() {
+        return index < layers.size() && inGap(layers.get(index));
+    }
+
     public Layer current() {
         return layers.get(index);
     }

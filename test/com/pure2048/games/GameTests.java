@@ -16,7 +16,7 @@ public final class GameTests {
     public static void main(String[] args) {
         testSokobanRules();
         testSokobanLevelsAreSolvable();
-        testKlotski();
+        testNumberPuzzle();
         testJump();
         testBallDrop();
 
@@ -173,29 +173,53 @@ public final class GameTests {
         return player + ":" + Arrays.toString(sorted);
     }
 
-    // ------------------------------------------------------------- klotski
+    // ------------------------------------------------------- number puzzle
 
-    private static void testKlotski() {
-        Klotski game = new Klotski();
-        eq("klotski.blocks", 10, game.blocks().size());
-        eq("klotski.moves", 0, game.moves());
-        check("klotski.caocaoBlocked", !game.canMove(Klotski.CAOCAO, 0, 1), "caocao moved through blocks");
-        check("klotski.soldierDown", game.move(6, 0, 1), "soldier could not move down");
-        eq("klotski.movesAfter", 1, game.moves());
-        check("klotski.undo", game.undo(), "undo failed");
-        eq("klotski.undoMoves", 0, game.moves());
-        eq("klotski.undoY", 3, game.block(6).y());
-        check("klotski.noDiagonal", !game.canMove(6, 1, 1), "diagonal move allowed");
+    private static void testNumberPuzzle() {
+        NumberPuzzle solved = NumberPuzzle.solved(3);
+        check("number.solvedBoard", solved.isSolved(), "solved board not detected");
+        eq("number.blankStart", 8, solved.blank());
+
+        NumberPuzzle puzzle = NumberPuzzle.solved(3);
+        check("number.slideRight", puzzle.slide(NumberPuzzle.RIGHT), "slide rejected");
+        eq("number.moves", 1, puzzle.moves());
+        eq("number.notSolved", false, puzzle.isSolved());
+        check("number.undo", puzzle.undo(), "undo failed");
+        check("number.undoSolved", puzzle.isSolved(), "undo did not restore");
+
+        NumberPuzzle tapped = NumberPuzzle.solved(3);
+        check("number.tapTile", tapped.tapTile(7), "adjacent tile tap rejected");
+        check("number.tapFarRejected", !tapped.tapTile(0), "distant tile accepted");
+
+        for (int size = 3; size <= 5; size++) {
+            NumberPuzzle shuffled = NumberPuzzle.shuffled(size, 1000 + size);
+            check("number.shuffleNotSolved." + size, !shuffled.isSolved(), "shuffle produced solved board");
+            int[] state = shuffled.cellsCopy();
+            NumberPuzzle restored = NumberPuzzle.fromState(size, state, 7);
+            check("number.roundTrip." + size, restored != null, "valid state rejected");
+            if (restored != null) {
+                eq("number.roundTripMoves." + size, 7, restored.moves());
+            }
+        }
+
+        // The 3x3 state space is small enough to prove solvability by search.
+        NumberPuzzle small = NumberPuzzle.shuffled(3, 42L);
+        check("number.solvableBySearch", NumberPuzzle.solvableBySearch(small, 400000),
+                "3x3 shuffle is not solvable");
+
+        int[] illegal = NumberPuzzle.solved(3).cellsCopy();
+        int tmp = illegal[0];
+        illegal[0] = illegal[1];
+        illegal[1] = tmp;
+        eq("number.rejectUnsolvable", null, NumberPuzzle.fromState(3, illegal, 0));
     }
-
     // --------------------------------------------------------------- jump
 
     private static void testJump() {
         JumpGame game = new JumpGame(42L);
         eq("jump.scoreStart", 0, game.score());
-        check("jump.platforms", game.platforms().size() >= 6, "not enough platforms");
+        check("jump.platforms", game.platforms().size() >= 7, "not enough platforms");
 
-        JumpGame.Platform first = game.platforms().get(0);
         JumpGame.JumpResult stay = game.jump(0f);
         check("jump.stayLands", stay.landed, "small jump did not land");
         eq("jump.stayGain", 0, stay.gained);
@@ -209,11 +233,25 @@ public final class GameTests {
         eq("jump.nextIndex", 1, game.currentIndex());
         check("jump.scored", game.score() >= 1, "no score for landing");
         check("jump.perfect", result.perfect, "centre landing should be perfect");
+        eq("jump.combo", 1, result.combo);
+        check("jump.perfectGain", result.gained >= 2, "perfect gain too small");
 
-        JumpGame.JumpResult overshoot = game.jump(1f);
-        check("jump.overshootOver", overshoot.over, "overshoot should end the run");
+        // Landing in the gap between two platforms ends the run.
+        JumpGame falling = new JumpGame(42L);
+        JumpGame.Platform first = falling.platforms().get(0);
+        JumpGame.Platform second = falling.platforms().get(1);
+        if (second.left() > first.right() + 5f) {
+            float gapCentre = (first.right() + second.left()) / 2f;
+            float gapCharge = (gapCentre - jumpingStart(falling) - JumpGame.MIN_DISTANCE)
+                    / (JumpGame.MAX_DISTANCE - JumpGame.MIN_DISTANCE);
+            JumpGame.JumpResult miss = falling.jump(gapCharge);
+            check("jump.gapOver", miss.over, "landing in the gap should end the run");
+        }
     }
 
+    private static float jumpingStart(JumpGame game) {
+        return game.playerX();
+    }
     // ----------------------------------------------------------- ball drop
 
     private static void testBallDrop() {

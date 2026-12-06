@@ -87,5 +87,13 @@
     <string name="strength_light">Light</string>
     <string name="strength_medium">Medium</string>
     <string name="strength_strong">Strong</string>
+    <string name="game_number">Number Puzzle</string>
+    <string name="game_number_desc">Slide into order</string>
+    <string name="number_size_fmt">%1$d×%1$d</string>
+    <string name="time_label">Time %1$s</string>
+    <string name="number_win">ALL IN ORDER</string>
+    <string name="undo_move">UNDO</string>
+    <string name="keep_going">KEEP GOING</string>
+    <string name="best_moves_short">Best %1$d</string>
 </resources>
 

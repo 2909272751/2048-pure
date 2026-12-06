@@ -85,3 +85,28 @@ launchable-activity: name='com.pure2048.game.HomeActivity'
 2. 若要上架：换正式 release keystore、准备商店素材、规划 versionCode。
 3. 模拟器 `mg_verify` 与镜像已保留、进程需关闭；复用见 `docs/EMULATOR.md`。
 4. 可选增强：胜利浮层截图、欢乐球球更多环层皮肤、跳一跳完美连击提示。
+
+## v2.1.0（已完成并发布）
+
+### 改动
+- 华容道整体替换为数字华容道：3/4/5 阶、合法移动洗牌保证可解、点击/滑动、撤回、计时、每档最少步数、棋局自动保存。
+- 跳一跳重做：平台可跳性调参（每次有效蓄力都能落到下一块）、3D 方块、蓄力压缩与光环、完美连击 2/4/6…、粒子与漂浮分、相机跟随。
+- 欢乐球球重做：3D 环带（顶面+厚度+高光）、旋转惯性、球体渐变阴影、橙色脉冲、连击漂浮分、死亡红闪。
+- 首页卡片排版与标题截断修正；图标改为深色底四色方块+播放角。
+
+### 验证证据
+- JVM：2048 52,222 断言 + 小游戏 61 项全过（含数字华容道 3×3 BFS 可解性、未解状态拒绝、跳一跳连击、欢乐球球计分）。
+- 构建：`dist/MiniGames-2.1.0.apk` 190.4 KB，versionCode 5，v1/v2/v3 签名校验通过。
+- 模拟器 5560 实测（`am start` + 输入事件 + uiautomator）：
+  - 数字华容道：Moves 0 → 2（两次滑动），计时 0:20 → 0:25，3×3/4×4/5×5 切换可见。
+  - 跳一跳：蓄力 700ms 落到平台，得分 2，Best 2。
+  - 欢乐球球：旋转后得分 3，撞橙结束弹出 GAME OVER。
+  - 首页卡片点击可进入对应游戏；设置面板正常。
+  - 全程 logcat 无 AndroidRuntime 崩溃。
+- 截图：`10-home`、`11-2048`、`12-sokoban`、`13-number`、`14-jump`、`15-ball`、`16-settings`。
+
+### 新踩的坑
+- 首页卡片点击失效：ScrollView 包住卡片网格会吞点击；改为网格直接挂在根布局后恢复。
+- 非 exported 的 Activity 无法用 `am start` 验证；验证版本统一 exported=true（发版可再收紧）。
+- PowerShell 的 `Get-Content` 默认 ANSI 会把 UTF-8 中文写成乱码；读写一律用 `[IO.File]::ReadAllText/WriteAllText` + UTF8 无 BOM。
+- aapt2 会因 `res/**` 下残留的 `.thru` 文件直接报 invalid file path。

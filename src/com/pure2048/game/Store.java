@@ -193,6 +193,37 @@ public final class Store {
         prefs.edit().putInt("ball_best", Math.max(0, score)).apply();
     }
 
+    // ------------------------------------------------------- number puzzle
+
+    public int numberSize() {
+        return clamp(prefs.getInt("number_size", 4), 3, 5);
+    }
+
+    public void setNumberSize(int size) {
+        prefs.edit().putInt("number_size", clamp(size, 3, 5)).apply();
+    }
+
+    public int numberBest(int size) {
+        return prefs.getInt("number_best_" + size, 0);
+    }
+
+    public void setNumberBest(int size, int moves) {
+        prefs.edit().putInt("number_best_" + size, Math.max(0, moves)).apply();
+    }
+
+    /** Saved board: "size,moves,seconds,cell0,cell1,..."; empty when none. */
+    public String numberState() {
+        return prefs.getString("number_state", "");
+    }
+
+    public void setNumberState(String state) {
+        prefs.edit().putString("number_state", state == null ? "" : state).apply();
+    }
+
+    public void clearNumberState() {
+        prefs.edit().remove("number_state").apply();
+    }
+
     /** Wipes high scores and level progress but keeps theme/sound preferences. */
     public void resetGameRecords() {
         prefs.edit()
@@ -201,6 +232,10 @@ public final class Store {
                 .putInt("klotski_best", 0)
                 .putInt("jump_best", 0)
                 .putInt("ball_best", 0)
+                .putInt("number_best_3", 0)
+                .putInt("number_best_4", 0)
+                .putInt("number_best_5", 0)
+                .remove("number_state")
                 .apply();
     }
 

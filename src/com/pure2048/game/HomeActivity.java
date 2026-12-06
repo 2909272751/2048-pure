@@ -14,7 +14,7 @@ public final class HomeActivity extends ThemedActivity {
 
     private static final int ACCENT_2048 = 0xFFF2B179;
     private static final int ACCENT_SOKOBAN = 0xFFB08968;
-    private static final int ACCENT_KLOTSKI = 0xFFC0503F;
+    private static final int ACCENT_NUMBER = 0xFFC0503F;
     private static final int ACCENT_JUMP = 0xFF6FA86F;
     private static final int ACCENT_BALL = 0xFF5B8DB8;
 
@@ -22,7 +22,7 @@ public final class HomeActivity extends ThemedActivity {
     private LinearLayout grid;
     private GameCard card2048;
     private GameCard cardSokoban;
-    private GameCard cardKlotski;
+    private GameCard cardNumber;
     private GameCard cardJump;
     private GameCard cardBall;
 
@@ -61,15 +61,15 @@ public final class HomeActivity extends ThemedActivity {
                 getString(R.string.game_2048), "", ACCENT_2048);
         cardSokoban = new GameCard(this, palette, GameCard.SOKOBAN,
                 getString(R.string.game_sokoban), "", ACCENT_SOKOBAN);
-        cardKlotski = new GameCard(this, palette, GameCard.KLOTSKI,
-                getString(R.string.game_klotski), "", ACCENT_KLOTSKI);
+        cardNumber = new GameCard(this, palette, GameCard.NUMBER,
+                getString(R.string.game_number), "", ACCENT_NUMBER);
         cardJump = new GameCard(this, palette, GameCard.JUMP,
                 getString(R.string.game_jump), "", ACCENT_JUMP);
         cardBall = new GameCard(this, palette, GameCard.BALL,
                 getString(R.string.game_ball), "", ACCENT_BALL);
 
         addRow(card2048, cardSokoban);
-        addRow(cardKlotski, cardJump);
+        addRow(cardNumber, cardJump);
         addRow(cardBall, null);
 
         card2048.setOnClickListener(new View.OnClickListener() {
@@ -84,10 +84,10 @@ public final class HomeActivity extends ThemedActivity {
                 startActivity(new Intent(HomeActivity.this, SokobanActivity.class));
             }
         });
-        cardKlotski.setOnClickListener(new View.OnClickListener() {
+        cardNumber.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, KlotskiActivity.class));
+                startActivity(new Intent(HomeActivity.this, NumberPuzzleActivity.class));
             }
         });
         cardJump.setOnClickListener(new View.OnClickListener() {
@@ -148,10 +148,12 @@ public final class HomeActivity extends ThemedActivity {
                     + " \u00b7 " + solved + "/" + SokobanLevels.count());
         }
 
-        int klotski = store.klotskiBest();
-        cardKlotski.setSubtitle(klotski > 0
-                ? getString(R.string.best_moves, klotski)
-                : getString(R.string.game_klotski_desc));
+        int numberSize = store.numberSize();
+        int numberBest = store.numberBest(numberSize);
+        cardNumber.setSubtitle(numberBest > 0
+                ? getString(R.string.number_size_fmt, numberSize, numberSize) + " \u00b7 "
+                    + getString(R.string.best_moves, numberBest)
+                : getString(R.string.game_number_desc));
 
         int jump = store.jumpBest();
         cardJump.setSubtitle(jump > 0

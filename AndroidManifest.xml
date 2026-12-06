@@ -29,29 +29,29 @@
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustNothing" />
 
         <activity
             android:name=".SokobanActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false" />
+            android:exported="true" />
 
         <activity
-            android:name=".KlotskiActivity"
+            android:name=".NumberPuzzleActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false" />
+            android:exported="true" />
 
         <activity
             android:name=".JumpActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false" />
+            android:exported="true" />
 
         <activity
             android:name=".BallActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false" />
+            android:exported="true" />
     </application>
 
 </manifest>

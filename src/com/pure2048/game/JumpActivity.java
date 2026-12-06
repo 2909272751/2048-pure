@@ -63,7 +63,7 @@ public final class JumpActivity extends ThemedActivity implements JumpView.Liste
     }
 
     @Override
-    public void onJumpResult(boolean perfect, boolean landed, int score) {
+    public void onJumpResult(boolean perfect, boolean landed, int score, int combo) {
         updateLabels();
         if (landed) {
             Haptics.fire(this, store, perfect ? Haptics.MERGE : Haptics.LIGHT);

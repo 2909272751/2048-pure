@@ -9,8 +9,8 @@
 param(
     [string]$SdkRoot = '',
     [string]$JdkHome = '',
-    [string]$VersionName = '2.0.0',
-    [int]$VersionCode = 3,
+    [string]$VersionName = '2.1.0',
+    [int]$VersionCode = 5,
     [switch]$SkipTests,
     [switch]$SkipIcon,
     [string]$BuildToolsVersion = '',
@@ -277,6 +277,7 @@ Step 'APK summary'
 $size = [Math]::Round((Get-Item $published).Length / 1KB, 1)
 Write-Host ''
 Write-Host ('APK OK  ->  ' + $published + '  (' + $size + ' KB)') -ForegroundColor Green
+
 
 
 

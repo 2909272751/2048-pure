@@ -15,6 +15,7 @@ final class GameCard extends View {
     static final int KLOTSKI = 2;
     static final int JUMP = 3;
     static final int BALL = 4;
+    static final int NUMBER = 5;
 
     private static final float CARD_RADIUS_DP = 20f;
 
@@ -59,28 +60,29 @@ final class GameCard extends View {
         float w = getWidth();
         float h = getHeight();
         float radius = Ui.dp(getContext(), CARD_RADIUS_DP);
-        float pad = Ui.dp(getContext(), 14f);
+        float pad = Ui.dp(getContext(), 12f);
 
         fill.setColor(blend(palette.cardBg, accent, palette.dark ? 0.14f : 0.08f));
         rect.set(0, 0, w, h);
         canvas.drawRoundRect(rect, radius, radius, fill);
 
-        float iconCx = pad + Ui.dp(getContext(), 25f);
+        float iconCx = pad + Ui.dp(getContext(), 22f);
         float iconCy = h / 2f;
-        float iconR = Ui.dp(getContext(), 25f);
+        float iconR = Ui.dp(getContext(), 22f);
         fill.setColor(blend(palette.cardBg, accent, 0.22f));
         canvas.drawCircle(iconCx, iconCy, iconR, fill);
         drawIcon(canvas, iconCx, iconCy, iconR);
 
-        float titleX = iconCx + iconR + Ui.dp(getContext(), 13f);
-        float titleSize = Ui.dp(getContext(), 17f);
+        float titleX = iconCx + iconR + Ui.dp(getContext(), 10f);
+        float titleSize = Ui.dp(getContext(), 15f);
         text.setTextSize(titleSize);
         text.setTextAlign(Paint.Align.LEFT);
         text.setColor(palette.text);
         text.setTypeface(Ui.medium());
-        canvas.drawText(title, titleX, iconCy - Ui.dp(getContext(), 3f), text);
+        String shownTitle = fit(title, w - titleX - Ui.dp(getContext(), 22f));
+        canvas.drawText(shownTitle, titleX, iconCy - Ui.dp(getContext(), 3f), text);
 
-        float subSize = Ui.dp(getContext(), 12f);
+        float subSize = Ui.dp(getContext(), 11f);
         text.setTextSize(subSize);
         text.setColor(palette.textDim);
         text.setTypeface(Ui.medium());
@@ -91,6 +93,22 @@ final class GameCard extends View {
         text.setColor(blend(palette.textDim, accent, 0.5f));
         text.setTextAlign(Paint.Align.RIGHT);
         canvas.drawText("\u203a", w - pad, iconCy + Ui.dp(getContext(), 7f), text);
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                return true;
+            case android.view.MotionEvent.ACTION_UP:
+                if (event.getX() >= 0 && event.getX() <= getWidth()
+                        && event.getY() >= 0 && event.getY() <= getHeight()) {
+                    performClick();
+                }
+                return true;
+            default:
+                return super.onTouchEvent(event);
+        }
     }
 
     private String fit(String value, float maxWidth) {
@@ -156,6 +174,26 @@ final class GameCard extends View {
                 rect.set(cx + r * 0.3f, cy + r * 0.5f, cx + r * 1.0f, cy + r * 0.75f);
                 canvas.drawRoundRect(rect, r * 0.08f, r * 0.08f, fill);
                 canvas.drawCircle(cx + r * 0.55f, cy - r * 0.35f, r * 0.17f, fill);
+                break;
+            }
+            case NUMBER: {
+                float tile = r * 0.26f;
+                float gap = r * 0.07f;
+                float total = tile * 3 + gap * 2;
+                float x0 = cx - total / 2f;
+                float y0 = cy - total / 2f;
+                for (int row = 0; row < 3; row++) {
+                    for (int col = 0; col < 3; col++) {
+                        if (row == 2 && col == 2) {
+                            continue;
+                        }
+                        rect.set(x0 + col * (tile + gap), y0 + row * (tile + gap),
+                                x0 + col * (tile + gap) + tile,
+                                y0 + row * (tile + gap) + tile);
+                        fill.setColor(row == 0 && col == 0 ? accent : blend(accent, 0xFFFFFFFF, 0.55f));
+                        canvas.drawRoundRect(rect, tile * 0.25f, tile * 0.25f, fill);
+                    }
+                }
                 break;
             }
             case BALL:
