@@ -888,4 +888,5 @@ continued 投入的边际收益极低。**建议与用户确认是停在 9.78 �
 
 ### 验证
 - 全量测试：2048 52,222 + 小游戏 174 + 斗地主 65 + 斗地主 AI 14 + 桌游 40，全过。
-- 模拟器截图：`docs/shots/70-ddz-calling.png`（叫牌高亮）、`71-ddz-ai-play.png`（AI 出牌）。
+- 模拟器截图：`docs/shots/70-ddz-zh-calling.png`、71、72。
+- 发布：v2.9.1，APK 264,695 字节，SHA-256 `548B37D1353C5F3FD4CB8C94D17868B0E1AC8BC233526FF59CDD11678D67A073`，匿名下载校验一致。
