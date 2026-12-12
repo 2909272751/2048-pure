@@ -101,15 +101,20 @@ public final class DdzSimpleAI {
         }
         // A hand needing few plays is strong even without bombs.
         score += Math.max(0, 9 - plan.playsNeeded);
+        // Real players call on roughly a third of hands; the beginner is
+        // reckless, the stronger levels judge the hand without gambling.
         switch (level) {
             case LEVEL_EASY:
-                score += (int) (random.nextDouble() * 6);
+                score += (int) (random.nextDouble() * 8);
                 return score >= 10;
             case LEVEL_NORMAL:
-                score += (int) (random.nextDouble() * 3);
-                return score >= 11;
-            default:
+                score += (int) (random.nextDouble() * 4);
                 return score >= 10;
+            case LEVEL_HARD:
+                score += (int) (random.nextDouble() * 2);
+                return score >= 10;
+            default:
+                return score >= 9;
         }
     }
 
@@ -236,13 +241,29 @@ public final class DdzSimpleAI {
                 }
             }
 
-            // Against a nearly-out opponent, do not hand them a cheap single.
+            // Against a nearly-out opponent, don't hand them a cheap lead they
+            // can beat: an opponent with one or two cards wins the moment our
+            // lead is answered. Lead something the book says they cannot take.
             if (nearestEnemy <= 2) {
+                boolean theyCanBeat;
+                if (action.length == 1) {
+                    theyCanBeat = !DdzBrain.singleUnbeatable(
+                            DdzGame.rankIndex(action[0]), unseen);
+                } else if (type == SellType.DOUBLE && action.length == 2) {
+                    theyCanBeat = !DdzBrain.pairUnbeatable(
+                            DdzGame.rankIndex(action[0]), unseen);
+                } else {
+                    theyCanBeat = false;
+                }
                 if (action.length >= 2) {
                     score += level >= LEVEL_HARD ? 60 : 24;
                 }
                 if (type == SellType.SINGLE && top >= 9) {
                     score += 30;
+                }
+                if (level >= LEVEL_HARD && theyCanBeat) {
+                    // A cheap, beatable lead right now is how a round is lost.
+                    score -= 90;
                 }
             }
 
@@ -274,6 +295,7 @@ public final class DdzSimpleAI {
         int lastPos = game.lastPlayPosition();
         int handSize = game.cardsLeft(position);
         int[] hand = game.hand(position);
+
         DdzBrain.Plan plan = planFor(hand);
 
         // A farmer does not spend cards to beat its teammate; only a finish is
@@ -346,6 +368,14 @@ public final class DdzSimpleAI {
             }
             if (nearestEnemy <= 2) {
                 score += 60;
+            }
+            // Farmer teamwork: when the landlord is the one leading and our
+            // partner is close to going out, taking the lead back is valuable —
+            // a cheap enough card is worth spending for it.
+            if (level >= LEVEL_HARD && isFarmer(game, position)
+                    && !isFarmer(game, lastPos) && teammateCardsLeft(game, position) <= 4
+                    && top <= 11) {
+                score += 25;
             }
             // After spending a big card, a hand that can still control again is
             // fine; if not, think twice on the master level.
@@ -433,19 +463,28 @@ public final class DdzSimpleAI {
             }
             int[] rest = DdzBrain.handAfter(hand, action);
             int playsLeft = DdzBrain.analyze(rest).playsNeeded;
-            // A move that leaves a hand playable as one combination is ideal.
+            // Fewest plays left wins the endgame.
             if (playsLeft < bestPlays) {
                 bestPlays = playsLeft;
                 best = action;
             }
             guard++;
         }
-        // Only override the normal choice when the endgame is actually winning
-        // (two plays or fewer left); otherwise let the usual heuristic decide.
-        if (best != null && bestPlays <= 1) {
-            return best;
+        if (best == null) {
+            return null;
         }
-        return null;
+        // Up to two plays left is a forced line with little room to improvise.
+        if (bestPlays > 2) {
+            return null;
+        }
+        // As a farmer, do not spend a card that would take the lead away from a
+        // partner who is about to go out: the team wins when anyone finishes,
+        // so the partner's finish is worth more than ours.
+        if (isFarmer(game, position) && teammateCardsLeft(game, position) <= 2
+                && handSize > 1) {
+            return null;
+        }
+        return best;
     }
 
     // ------------------------------------------------------------- analysis

@@ -86,6 +86,9 @@ public final class DdzResultView extends View {
         long elapsed = SystemClock.uptimeMillis() - shownAt;
         float appear = Math.min(1f, elapsed / 260f);
         float eased = 1f - (float) Math.pow(1f - appear, 3);
+        if (appear < 1f) {
+            postInvalidateOnAnimation();
+        }
 
         // Dim the table, then slide the panel up into place.
         fill.setColor(0xCC04160F);
@@ -167,11 +170,21 @@ public final class DdzResultView extends View {
 
         // One row per seat, landlord first, each with role and delta.
         int[] scores = game.seatScores();
+        // Score numbers count up over half a second so the swing is felt.
+        float countProgress = Math.min(1f, elapsed / 700f);
+        float countEased = countProgress * countProgress * (3f - 2f * countProgress);
+        int[] shownScores = new int[3];
+        for (int i = 0; i < 3; i++) {
+            shownScores[i] = (int) (scores[i] * countEased);
+        }
+        if (countProgress < 1f) {
+            postInvalidateOnAnimation();
+        }
         float rowH = dp(34f);
         for (int index = 0; index < 3; index++) {
             int seat = (game.landlordPosition() + index) % 3;
             drawSeatRow(canvas, left + dp(26f), left + panelW - dp(26f),
-                    y + dp(10f), seat, scores[seat]);
+                    y + dp(10f), seat, shownScores[seat]);
             y += rowH;
         }
 

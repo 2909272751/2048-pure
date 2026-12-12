@@ -26,6 +26,7 @@ public final class DdzStrengthTests {
         testHardKeepsBombs();
         testFinishesWhenItCan();
         testFarmersNeverFightTeammates();
+        testBidFrequency();
 
         System.out.println();
         System.out.println("---------------------------------------------");
@@ -305,5 +306,41 @@ public final class DdzStrengthTests {
         System.out.println("  teammate-lead cases: " + cases + ", violations: " + violations);
         check("strength.farmersNeverFightTeammates", violations == 0,
                 violations + " farmers beat their own teammate");
+    }
+
+    /**
+     * Calling frequency: a reckless beginner over-calls, the serious levels call
+     * on a normal share of hands (roughly a third) so the human is not forced
+     * into the landlord seat every round.
+     */
+    private static void testBidFrequency() {
+        int[] calls = new int[4];
+        int[] seats = new int[4];
+        for (int round = 0; round < 400; round++) {
+            DdzGame game = new DdzGame(910001L + round * 13L);
+            DdzSimpleAI ai = new DdzSimpleAI(910001L + round);
+            for (int level = 0; level < 4; level++) {
+                ai.setLevel(level);
+                for (int seat = 0; seat < 3; seat++) {
+                    seats[level]++;
+                    if (ai.wantsLandlord(game, seat)) {
+                        calls[level]++;
+                    }
+                }
+            }
+        }
+        double easy = 100.0 * calls[0] / seats[0];
+        double normal = 100.0 * calls[1] / seats[1];
+        double hard = 100.0 * calls[2] / seats[2];
+        double master = 100.0 * calls[3] / seats[3];
+        System.out.println(String.format(
+                "  call rate: easy %.0f%% normal %.0f%% hard %.0f%% master %.0f%%",
+                easy, normal, hard, master));
+        check("strength.easyOverCalls", easy > normal,
+                "beginner should call more often than a sensible player");
+        check("strength.seriousLevelsCallSometimes", hard >= 20 && hard <= 55,
+                String.format("hard calls %.0f%% of hands, outside a sane band", hard));
+        check("strength.masterReasonableCalls", master >= 20 && master <= 55,
+                String.format("master calls %.0f%% of hands, outside a sane band", master));
     }
 }

@@ -34,7 +34,7 @@ import java.util.Locale;
  */
 public final class MainActivity extends Activity implements BoardView.Listener {
 
-    public static final String VERSION = "2.9.3";
+    public static final String VERSION = "2.9.4";
 
     private Store store;
     private Stats stats;
