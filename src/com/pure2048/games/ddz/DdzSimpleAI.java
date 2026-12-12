@@ -59,6 +59,20 @@ public final class DdzSimpleAI {
         return level;
     }
 
+    /**
+     * Best-move advice for the human hint button: judged at master strength so
+     * the suggestion is the strongest available line, not a random legal play.
+     */
+    public int[] advise(DdzGame game, int position) {
+        int saved = level;
+        level = LEVEL_MASTER;
+        try {
+            return chooseMove(game, position);
+        } finally {
+            level = saved;
+        }
+    }
+
     /** Picks a move for the seat that is on turn. */
     public int[] chooseMove(DdzGame game, int position) {
         List<int[]> actions = game.legalActions(position);
@@ -99,13 +113,29 @@ public final class DdzSimpleAI {
         }
     }
 
+    /**
+     * Hand plan for this level: exact search for strong play, the cheap greedy
+     * estimate for easy. This also keeps the beginner's think time short.
+     */
+    private DdzBrain.Plan planFor(int[] hand) {
+        // Exact planning only matters when the endgame is close; before that the
+        // greedy estimate reads the same and keeps think time tiny.
+        boolean exact = level >= LEVEL_HARD && hand.length <= 10;
+        return exact ? DdzBrain.analyze(hand) : DdzBrain.analyzeGreedy(hand);
+    }
+
+    /** Greedy plan used by the easy level, so it never pays for the search. */
+    private static DdzBrain.Plan analyzeFast(int[] hand) {
+        return DdzBrain.analyzeGreedy(hand);
+    }
+
     // ------------------------------------------------------------- leading
 
     private int[] chooseLeading(DdzGame game, int position, List<int[]> actions) {
         int handSize = game.cardsLeft(position);
         int[] hand = game.hand(position);
         int[] unseen = DdzBrain.unseenCounts(game, position);
-        DdzBrain.Plan plan = DdzBrain.analyze(hand);
+        DdzBrain.Plan plan = planFor(hand);
 
         // Playing the whole hand in one move ends the round on the spot. The
         // legal-action list may not expose the whole hand as one action when it
@@ -121,6 +151,9 @@ public final class DdzSimpleAI {
 
         int nearestEnemy = nearestEnemyCards(game, position);
         boolean teammateWeak = teammateCardsLeft(game, position) <= 4;
+        // Many candidates leave the same rank shape behind (any of four 8s),
+        // so the expensive plan search is memoised per turn here as well.
+        java.util.Map<String, Integer> playsLeft = new java.util.HashMap<String, Integer>();
         int[] best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (int[] action : actions) {
@@ -133,7 +166,20 @@ public final class DdzSimpleAI {
             }
             int top = highestRank(action);
             int breaks = breakCost(DdzBrain.counts(hand), DdzBrain.counts(action));
-            int playsAfter = DdzBrain.playsAfter(hand, action);
+            int playsAfter;
+            boolean exact = level >= LEVEL_HARD && hand.length <= 10;
+            if (!exact) {
+                playsAfter = DdzBrain.playsAfterGreedy(hand, action);
+            } else {
+                String restKey = DdzBrain.restKey(hand, action);
+                Integer cached = playsLeft.get(restKey);
+                if (cached != null) {
+                    playsAfter = cached.intValue();
+                } else {
+                    playsAfter = DdzBrain.playsAfter(hand, action);
+                    playsLeft.put(restKey, Integer.valueOf(playsAfter));
+                }
+            }
             double score = 100.0;
 
             // Keep the hand as short as possible: fewer plays left is better.
@@ -228,7 +274,7 @@ public final class DdzSimpleAI {
         int lastPos = game.lastPlayPosition();
         int handSize = game.cardsLeft(position);
         int[] hand = game.hand(position);
-        DdzBrain.Plan plan = DdzBrain.analyze(hand);
+        DdzBrain.Plan plan = planFor(hand);
 
         // A farmer does not spend cards to beat its teammate; only a finish is
         // worth it. Easy players do not know this rule, so they can overbid.
@@ -252,6 +298,7 @@ public final class DdzSimpleAI {
             return finish;
         }
         int nearestEnemy = nearestEnemyCards(game, position);
+        java.util.Map<String, Integer> playsLeft = new java.util.HashMap<String, Integer>();
         int[] best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         boolean bestIsBomb = false;
@@ -265,18 +312,33 @@ public final class DdzSimpleAI {
             }
             boolean bomb = isBombLike(type);
             int top = highestRank(action);
-            int playsAfter = DdzBrain.playsAfter(hand, action);
+            int playsAfter;
+            boolean exact = level >= LEVEL_HARD && hand.length <= 10;
+            if (!exact) {
+                playsAfter = DdzBrain.playsAfterGreedy(hand, action);
+            } else {
+                String restKey = DdzBrain.restKey(hand, action);
+                Integer cached = playsLeft.get(restKey);
+                if (cached != null) {
+                    playsAfter = cached.intValue();
+                } else {
+                    playsAfter = DdzBrain.playsAfter(hand, action);
+                    playsLeft.put(restKey, Integer.valueOf(playsAfter));
+                }
+            }
             double score = 100.0;
 
-            // Cheapest sufficient card first: rank is the main cost in a reply.
+            // Cheapest sufficient card once: rank is the main cost in a reply.
             score -= top * 4.2;
             score += (plan.playsNeeded - playsAfter) * 10.0;
             if (bomb) {
                 // Spend a bomb only to stop an opponent about to go out, to
                 // win outright, or when few plays remain and it keeps the lead.
+                // A bomb is worth spending when it stops an opponent about to
+                // go out, or when what remains after it is nearly finished.
                 boolean worth = nearestEnemy <= 2
-                        || plan.playsNeeded <= 2
-                        || handSize <= 5;
+                        || playsAfter <= 1
+                        || (playsAfter == 2 && nearestEnemy <= 5);
                 score -= worth ? 40 : 600;
             }
             if (type != SellType.SINGLE) {

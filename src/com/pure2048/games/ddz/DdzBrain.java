@@ -110,9 +110,44 @@ public final class DdzBrain {
     /** Node budget so one call stays inside a frame budget on a phone. */
     private static int nodesLeft;
 
+    /**
+     * Greedy-only plan, for the beginner level: no search, so it answers in
+     * microseconds and plays like someone who does not plan ahead.
+     */
+    public static Plan analyzeGreedy(int[] hand) {
+        int[] counts = counts(hand);
+        Plan plan = new Plan();
+        plan.bombs = 0;
+        for (int rank = 0; rank <= RANK_TWO; rank++) {
+            if (counts[rank] >= 4) {
+                plan.bombs++;
+            }
+        }
+        plan.rocket = counts[RANK_SMALL_JOKER] > 0 && counts[RANK_BIG_JOKER] > 0;
+        plan.controlRank = 0;
+        for (int rank = 0; rank < RANKS; rank++) {
+            if (counts[rank] > 0) {
+                plan.controlRank = Math.max(plan.controlRank, rank);
+            }
+        }
+        plan.orphanSingles = 0;
+        for (int rank = 0; rank < RANKS; rank++) {
+            if (counts[rank] == 1) {
+                plan.orphanSingles++;
+            }
+        }
+        plan.playsNeeded = minPlaysGreedy(counts);
+        return plan;
+    }
+
+    /** Greedy plays-left after this move, for the beginner level. */
+    public static int playsAfterGreedy(int[] hand, int[] play) {
+        return minPlaysGreedy(counts(handAfter(hand, play)));
+    }
+
     /** Minimum plays for this hand: a bounded search improving on a greedy plan. */
     private static int minPlays(int[] counts) {
-        nodesLeft = 4000;
+        nodesLeft = 2200;
         return minPlays(counts, minPlaysGreedy(counts));
     }
 
@@ -438,6 +473,11 @@ public final class DdzBrain {
     /** Plays remaining after this move, for comparing candidates. */
     public static int playsAfter(int[] hand, int[] play) {
         return analyze(handAfter(hand, play)).playsNeeded;
+    }
+
+    /** Rank-count key of the hand left after this play, for per-turn memo tables. */
+    public static String restKey(int[] hand, int[] play) {
+        return keyOf(counts(handAfter(hand, play)));
     }
 
     /** The lowest rank index present in the hand, or -1. */

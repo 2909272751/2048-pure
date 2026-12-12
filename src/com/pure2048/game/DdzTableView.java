@@ -1004,17 +1004,29 @@ public final class DdzTableView extends View {
         return count;
     }
 
-    /** Small "×N" pill drawn on the last copy of a rank in a tight hand. */
+    /**
+     * "×N" pill for a rank held several times. Drawn on the right edge of the
+     * first copy so the next card cannot cover it, and sized to the visible
+     * strip when the hand is packed tight.
+     */
     private void drawMultiplier(Canvas canvas, float left, float top, int copies) {
-        String label = "x" + copies;
+        String label = "×" + copies;
         text.setTypeface(Ui.black());
-        text.setTextSize(dp(9f));
-        float wRun = text.measureText(label) + dp(8f);
-        rect.set(left + cardWidth - wRun - dp(3f), top + cardHeight - dp(16f),
-                left + cardWidth - dp(3f), top + cardHeight - dp(3f));
-        DdzArt.pill(canvas, fill, rect, 0x33EFC96E, dp(5f));
+        text.setTextSize(dp(10f));
+        float strip = Math.max(dp(14f), cardWidth - pitch);
+        float pillW = Math.min(cardWidth - dp(4f), strip + dp(4f));
+        float pillH = dp(15f);
+        float pillLeft = left + cardWidth - pillW - dp(2f);
+        float pillTop = top + cardHeight - pillH - dp(3f);
+        rect.set(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH);
+        DdzArt.pill(canvas, fill, rect, 0xE61A3D2C, dp(5f));
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(dp(0.8f));
+        stroke.setColor(0xFFEFC96E);
+        canvas.drawRoundRect(rect, dp(5f), dp(5f), stroke);
+        stroke.setStyle(Paint.Style.FILL);
         text.setColor(0xFFFFE4A3);
-        canvas.drawText(label, rect.centerX(), rect.centerY() + dp(3f), text);
+        canvas.drawText(label, rect.centerX(), pillTop + pillH * 0.70f, text);
     }
 
     /** Selects every card sharing the tapped card's rank. */

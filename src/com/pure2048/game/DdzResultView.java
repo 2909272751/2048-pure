@@ -226,21 +226,25 @@ public final class DdzResultView extends View {
                 ? R.string.ddz_role_tag_landlord : R.string.ddz_role_tag_farmer),
                 avatarX + avatarR + dp(8f), baseline - dp(17f), text);
 
-        // A single card-back thumbnail beside the remaining count, the way the
-        // official settlement row marks who still held cards.
-        if (game.cardsLeft(seat) > 0) {
-            float backW = dp(10f);
+        // A small fan of card backs beside the remaining count, so a seat that
+        // kept many cards reads differently from one nearly out.
+        int held = game.cardsLeft(seat);
+        if (held > 0) {
+            float backW = dp(9f);
             float backH = backW * 1.42f;
-            float backX = avatarX + avatarR + dp(8f) + dp(104f);
-            rect.set(backX, baseline - backH / 2f - dp(4f),
-                    backX + backW, baseline + backH / 2f - dp(4f));
-            fill.setColor(0xFF8E2C35);
-            canvas.drawRoundRect(rect, dp(2.5f), dp(2.5f), fill);
-            stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeWidth(dp(0.7f));
-            stroke.setColor(0x80EFC96E);
-            canvas.drawRoundRect(rect, dp(2.5f), dp(2.5f), stroke);
-            stroke.setStyle(Paint.Style.FILL);
+            float backX = avatarX + avatarR + dp(8f) + dp(100f);
+            int shown = held >= 10 ? 4 : (held >= 5 ? 3 : (held >= 2 ? 2 : 1));
+            for (int i = 0; i < shown; i++) {
+                rect.set(backX + i * backW * 0.55f, baseline - backH / 2f - dp(4f),
+                        backX + i * backW * 0.55f + backW, baseline + backH / 2f - dp(4f));
+                fill.setColor(0xFF8E2C35);
+                canvas.drawRoundRect(rect, dp(2.5f), dp(2.5f), fill);
+                stroke.setStyle(Paint.Style.STROKE);
+                stroke.setStrokeWidth(dp(0.7f));
+                stroke.setColor(0x80EFC96E);
+                canvas.drawRoundRect(rect, dp(2.5f), dp(2.5f), stroke);
+                stroke.setStyle(Paint.Style.FILL);
+            }
         }
 
         text.setTypeface(Ui.black());

@@ -7,6 +7,7 @@ import android.view.View;
 import android.widget.TextView;
 
 import com.pure2048.games.ddz.DdzGame;
+import com.pure2048.games.ddz.DdzBrain;
 import com.pure2048.games.ddz.DdzSimpleAI;
 import com.pure2048.games.ddz.SellType;
 
@@ -56,12 +57,16 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
             }
             long now = SystemClock.uptimeMillis();
             if (now >= turnDeadline) {
-                // Running out of time passes for the player, like the real game.
                 table.clearSelection();
-                if (game.pass(PLAYER_SEAT)) {
+                if (game.lastPlay() == null) {
+                    // Leading: passing is illegal, so the game plays the smallest
+                    // legal move for the player instead of stalling the table.
+                    autoPlay();
+                } else if (game.pass(PLAYER_SEAT)) {
                     if (soundOn()) {
                         sfx.playPass();
                     }
+                    table.clearSelection();
                     table.flashPass(PLAYER_SEAT);
                     table.setGame(game, PLAYER_SEAT);
                     afterPass();
@@ -216,6 +221,26 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         return store.sound() && store.ddzSound();
     }
 
+    /**
+     * The first AI decision of a round is the expensive one: the hand-plan
+     * cache is cold. Warming it on a background thread during the deal and
+     * bidding keeps the table responsive on slower phones.
+     */
+    private void warmUpAi() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    for (int seat = 0; seat < 3; seat++) {
+                        DdzBrain.analyze(game.hand(seat));
+                    }
+                } catch (Throwable ignored) {
+                    // A warm-up must never break the round.
+                }
+            }
+        }, "ddz-ai-warmup").start();
+    }
+
     // ------------------------------------------------------------- round flow
 
     private void startRound() {
@@ -224,7 +249,10 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         handler.removeCallbacksAndMessages(null);
         game = new DdzGame();
         game.setShuffleMode(store.ddzShuffle());
-        game.setBidStart(PLAYER_SEAT);
+        // Like the official client, who opens the bidding rotates between
+        // seats; always opening would quietly favour the human.
+        int opener = (int) (System.nanoTime() % 3 + 3) % 3;
+        game.setBidStart(opener);
         table.setGame(game, PLAYER_SEAT);
         table.setAutoSort(store.ddzAutoSort());
         table.setCounterEnabled(store.ddzCounter());
@@ -235,6 +263,7 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         stopTurnTimer();
         table.startDealAnimation();
         updateButtons();
+        warmUpAi();
     }
 
     private String difficultyLabel(int difficulty) {
@@ -582,21 +611,45 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
             }
             return;
         }
+        // The first tap asks master-strength AI for its best line; further taps
+        // walk through the remaining legal plays so the player can compare.
         int[] current = table.selection();
-        int next = 0;
         if (current.length > 0) {
+            int next = 0;
             for (int i = 0; i < plays.size(); i++) {
                 if (java.util.Arrays.equals(plays.get(i), current)) {
                     next = (i + 1) % plays.size();
                     break;
                 }
             }
+            table.selectCardsWithGlow(plays.get(next));
+            Haptics.fire(this, store, Haptics.LIGHT);
+            if (soundOn()) {
+                sfx.playMove();
+            }
+            return;
         }
-        table.selectCardsWithGlow(plays.get(next));
+
+        int[] advice = simpleAI.advise(game, PLAYER_SEAT);
+        if (advice == null || advice.length == 0) {
+            // Nothing beats the table: the honest advice is to pass.
+            ToastHelper.show(this, getString(R.string.ddz_hint_title),
+                    getString(R.string.ddz_hint_pass));
+            return;
+        }
+        table.selectCardsWithGlow(advice);
         Haptics.fire(this, store, Haptics.LIGHT);
         if (soundOn()) {
             sfx.playMove();
         }
+        // Say why this play: its type, and whether it cannot be beaten.
+        String why = table.comboLabel(advice);
+        int[] unseen = game.remainingByRank(PLAYER_SEAT);
+        if (advice.length == 1 && DdzBrain.singleUnbeatable(
+                DdzGame.rankIndex(advice[0]), unseen)) {
+            why = getString(R.string.ddz_hint_safe, why);
+        }
+        ToastHelper.show(this, getString(R.string.ddz_hint_title), why);
     }
 
     /**
@@ -723,6 +776,41 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     /** Calling the landlord, judged by hand shape and control cards. */
     private boolean wantsCall(int seat) {
         return simpleAI.wantsLandlord(game, seat);
+    }
+
+    /** Plays the smallest legal move for the player, used when time runs out. */
+    private void autoPlay() {
+        if (game == null || game.phase() != DdzGame.Phase.PLAYING
+                || game.currentPosition() != PLAYER_SEAT) {
+            return;
+        }
+        // The cheapest legal lead is what a person would throw when caught out.
+        List<int[]> legal = game.legalActions(PLAYER_SEAT);
+        int[] move = null;
+        int lowest = Integer.MAX_VALUE;
+        for (int[] action : legal) {
+            if (action.length == 0 || DdzGame.comboType(action) == SellType.ILLEGAL) {
+                continue;
+            }
+            int top = DdzSimpleAI.highestRank(action);
+            if (top < lowest) {
+                lowest = top;
+                move = action;
+            }
+        }
+        if (move == null) {
+            // Nothing playable at all: fall back to the hint engine so the hand
+            // can never wedge the table.
+            move = simpleAI.advise(game, PLAYER_SEAT);
+        }
+        if (move == null || move.length == 0 || !game.play(PLAYER_SEAT, move)) {
+            return;
+        }
+        stopTurnTimer();
+        table.clearSelection();
+        table.setGame(game, PLAYER_SEAT);
+        playSoundForLastPlay();
+        afterPlayerPlayed(move);
     }
 
     private void startTurnTimer() {

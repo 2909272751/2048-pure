@@ -176,6 +176,7 @@
     <string name="ddz_counter">记牌器</string>
     <string name="ddz_compact">底%1$d · 倍%2$d · 炸%3$d</string>
     <string name="ddz_hint_pass">压不过，建议不出</string>
+    <string name="ddz_hint_safe">%1$s（没人能压）</string>
     <string name="ddz_your_turn">轮到你出牌</string>
     <string name="ddz_seat_you">你</string>
     <string name="ddz_seat_prev">上家</string>
