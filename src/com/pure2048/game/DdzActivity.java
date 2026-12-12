@@ -191,7 +191,24 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         retryChip.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startRound();
+                // A round in progress is worth a confirmation; a finished or
+                // untouched table just restarts.
+                boolean inPlay = game != null && !game.isOver()
+                        && game.phase() != DdzGame.Phase.BIDDING;
+                if (!inPlay) {
+                    startRound();
+                    return;
+                }
+                Dialogs.confirm(DdzActivity.this, palette,
+                        getString(R.string.ddz_retry_title),
+                        getString(R.string.ddz_retry_body),
+                        getString(R.string.ddz_retry_ok),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                startRound();
+                            }
+                        });
             }
         });
         modeChip.setOnClickListener(new View.OnClickListener() {
