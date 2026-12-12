@@ -3,20 +3,13 @@ package com.pure2048.game;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.util.Log;
 import android.view.View;
 import android.widget.TextView;
 
 import com.pure2048.games.ddz.DdzGame;
 import com.pure2048.games.ddz.DdzSimpleAI;
-import com.pure2048.games.ddz.DouZeroAI;
 import com.pure2048.games.ddz.SellType;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.List;
 
 /**
@@ -47,9 +40,6 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     private final Handler handler = new Handler(Looper.getMainLooper());
     private DdzSimpleAI simpleAI;
 
-    private DouZeroAI expertAI;
-    private boolean loadingExpert;
-    private boolean expertFailed;
     private DdzResultView resultPanel;
     private boolean finished;
     private boolean busy;
@@ -196,9 +186,7 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
             @Override
             public void onClick(View v) {
                 store.setDdzExpert(!store.ddzExpert());
-                if (store.ddzExpert()) {
-                    ensureExpertAI();
-                }
+                applyAiLevel();
                 updateModeLabel();
                 ToastHelper.show(DdzActivity.this, getString(R.string.ddz_switch_mode,
                         getString(store.ddzExpert()
@@ -219,10 +207,8 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         });
 
         simpleAI = new DdzSimpleAI();
+        applyAiLevel();
         updateModeLabel();
-        if (store.ddzExpert()) {
-            ensureExpertAI();
-        }
         startRound();
     }
 
@@ -366,7 +352,10 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
             return;
         }
         if (phase == DdzGame.Phase.BIDDING) {
-            table.setStatusLine(getString(R.string.ddz_status_bidding));
+            int bidder = game.bidPosition();
+            table.setStatusLine(bidder == PLAYER_SEAT
+                    ? getString(R.string.ddz_status_you_bid)
+                    : getString(R.string.ddz_status_bidding, seatLabel(bidder)));
         } else if (phase == DdzGame.Phase.GRABBING) {
             table.setStatusLine(getString(R.string.ddz_status_grabbing));
         } else if (phase == DdzGame.Phase.DOUBLING) {
@@ -486,7 +475,8 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
                 if (game.phase() == DdzGame.Phase.BIDDING) {
                     // Hand the turn visibly to the next seat before the AI thinks.
                     table.setGame(game, PLAYER_SEAT);
-                    table.setStatusLine(getString(R.string.ddz_status_bidding));
+                    table.setStatusLine(getString(R.string.ddz_status_bidding,
+                            seatLabel(game.bidPosition())));
                 }
                 advanceBidding();
                 return;
@@ -853,10 +843,15 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     }
 
     private int[] chooseAiMove(int seat) {
-        if (store.ddzExpert() && expertAI != null && !expertFailed) {
-            return expertAI.chooseMove(game, seat);
-        }
         return simpleAI.chooseMove(game, seat);
+    }
+
+    /** Both difficulties run the same human-style engine, at different levels. */
+    private void applyAiLevel() {
+        if (simpleAI != null) {
+            simpleAI.setLevel(store.ddzExpert()
+                    ? DdzSimpleAI.LEVEL_HARD : DdzSimpleAI.LEVEL_EASY);
+        }
     }
 
     // ------------------------------------------------------------ selection
@@ -875,73 +870,6 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         if (soundOn() && cardCount > 0) {
             sfx.playMove();
         }
-    }
-
-    // -------------------------------------------------------------- expert
-
-    private void ensureExpertAI() {
-        if (expertAI != null || loadingExpert || expertFailed) {
-            return;
-        }
-        loadingExpert = true;
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    File dir = copyModelsToFilesDir();
-                    final DouZeroAI ai = new DouZeroAI(dir, false);
-                    handler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            expertAI = ai;
-                            loadingExpert = false;
-                            Log.i("DDZ_EXPERT", "DouZero models loaded OK");
-                        }
-                    });
-                } catch (Throwable error) {
-                    Log.e("DDZ_EXPERT", "model load failed: " + error, error);
-                    handler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            expertFailed = true;
-                            loadingExpert = false;
-                            updateModeLabel();
-                        }
-                    });
-                }
-            }
-        }, "ddz-model-load").start();
-    }
-
-    /** ONNX Runtime needs real files, so the models are copied out of assets once. */
-    private File copyModelsToFilesDir() throws IOException {
-        File dir = new File(getFilesDir(), "douzero");
-        if (!dir.exists() && !dir.mkdirs()) {
-            throw new IOException("cannot create model dir");
-        }
-        String[] names = {"landlord.onnx", "landlord_up.onnx", "landlord_down.onnx"};
-        for (String name : names) {
-            File target = new File(dir, name);
-            if (target.exists() && target.length() > 1024 * 1024) {
-                continue;
-            }
-            InputStream in = getAssets().open("douzero/" + name);
-            try {
-                OutputStream out = new FileOutputStream(target);
-                try {
-                    byte[] buffer = new byte[64 * 1024];
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, read);
-                    }
-                } finally {
-                    out.close();
-                }
-            } finally {
-                in.close();
-            }
-        }
-        return dir;
     }
 
     // ---------------------------------------------------------------- result
@@ -1047,10 +975,6 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-        if (expertAI != null) {
-            expertAI.close();
-            expertAI = null;
-        }
         super.onDestroy();
     }
 }

@@ -2,7 +2,7 @@
 
 ## 下载
 
-- [MiniGames-2.9.0.apk](https://github.com/2909272751/2048-pure/releases/latest/download/MiniGames-2.9.0.apk)（约 23 MB）
+- [MiniGames-2.9.1.apk](https://github.com/2909272751/2048-pure/releases/latest/download/MiniGames-2.9.1.apk)（约 260 KB）
 
 一个原生 Android 小游戏合集：**2048、推箱子、数字华容道、叠层三消、斗地主、24点、21点**。
 斗地主界面按腾讯欢乐斗地主的版式重做：深绿毛毡牌桌、金色双环、双方头像与剩余张数、
@@ -49,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\build.ps1
 
 脚本自动探测本机 JDK 17 与 Android SDK，在 `%TEMP%\pure2048-build`（纯 ASCII 路径）
 完成 aapt2 → javac → d8 → zipalign → apksigner 全流程，产出
-`dist\MiniGames-2.9.0.apk`，并打印签名校验与 badging 结果。
+`dist\MiniGames-2.9.1.apk`，并打印签名校验与 badging 结果。
 
 ## 目录
 

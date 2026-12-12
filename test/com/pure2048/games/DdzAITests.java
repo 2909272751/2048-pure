@@ -2,6 +2,9 @@ package com.pure2048.games;
 
 import com.pure2048.games.ddz.DdzGame;
 import com.pure2048.games.ddz.DdzSimpleAI;
+import com.pure2048.games.ddz.SellType;
+
+import java.util.List;
 
 /** Plays whole games with the rule-based AI and checks the rules hold. */
 public final class DdzAITests {
@@ -12,6 +15,10 @@ public final class DdzAITests {
     public static void main(String[] args) {
         testSelfPlay();
         testTeammateCooperation();
+        testNoJokerLead();
+        testNoJokerFollow();
+        testKeepsBomb();
+        testCheapestAnswer();
 
         System.out.println();
         System.out.println("---------------------------------------------");
@@ -97,5 +104,164 @@ public final class DdzAITests {
             // Position order made this case unreachable; count it as a pass-through.
             check("ai.cooperationCaseSkipped", true, "");
         }
+    }
+
+    // ------------------------------------------------------ human-style rules
+
+    /** Opening leads must never put a joker or 2 on the table early. */
+    private static void testNoJokerLead() {
+        for (long seed = 1; seed <= 40; seed++) {
+            DdzGame game = new DdzGame(seed * 31L);
+            int landlord = game.bidPosition();
+            game.setLandlord(landlord);
+            DdzSimpleAI ai = new DdzSimpleAI(seed * 7L);
+            ai.setLevel(DdzSimpleAI.LEVEL_HARD);
+            int[] move = ai.chooseMove(game, landlord);
+            if (move.length == 0) {
+                continue;
+            }
+            int top = DdzSimpleAI.highestRank(move);
+            int handSize = game.cardsLeft(landlord);
+            // A joker lead is only allowed when the whole hand is nearly empty or
+            // the opening is the only legal action.
+            if (top >= 17 && handSize > 4) {
+                List<int[]> legal = game.legalActions(landlord);
+                boolean onlyOption = true;
+                for (int[] option : legal) {
+                    if (option.length > 0 && DdzSimpleAI.highestRank(option) < 17) {
+                        onlyOption = false;
+                        break;
+                    }
+                }
+                check("ai.noEarlyJokerLead", onlyOption,
+                        "seed " + seed + " led with a joker while cheaper plays existed");
+            }
+        }
+    }
+
+    /** Replies must not spend the rocket to beat an ordinary small play. */
+    private static void testNoJokerFollow() {
+        int checked = 0;
+        for (long seed = 1; seed <= 40; seed++) {
+            DdzGame game = new DdzGame(seed * 97L);
+            int landlord = game.bidPosition();
+            game.setLandlord(landlord);
+            int[] leadHand = game.hand(landlord);
+            // Landlord opens with its lowest single.
+            int lowest = leadHand[0];
+            for (int card : leadHand) {
+                if (DdzGame.rank(card) < DdzGame.rank(lowest)) {
+                    lowest = card;
+                }
+            }
+            if (!game.play(landlord, new int[]{lowest})) {
+                continue;
+            }
+            int follower = game.currentPosition();
+            if (DdzSimpleAI.isFarmer(game, follower) && DdzSimpleAI.isFarmer(game, landlord)) {
+                continue;
+            }
+            DdzSimpleAI ai = new DdzSimpleAI(seed * 13L);
+            ai.setLevel(DdzSimpleAI.LEVEL_HARD);
+            int[] reply = ai.chooseMove(game, follower);
+            if (reply.length > 0) {
+                SellType type = DdzSimpleAI.typeOf(reply);
+                int nearest = 99;
+                for (int seat = 0; seat < 3; seat++) {
+                    if (seat != follower
+                            && !(DdzSimpleAI.isFarmer(game, follower)
+                                 && DdzSimpleAI.isFarmer(game, seat))) {
+                        nearest = Math.min(nearest, game.cardsLeft(seat));
+                    }
+                }
+                if (type == SellType.KING_BOMB && nearest > 3) {
+                    check("ai.noWastedRocket", false,
+                            "seed " + seed + " spent the rocket to beat a single");
+                } else {
+                    checked++;
+                }
+            }
+        }
+        check("ai.rocketHoldChecked", checked > 0, "no follow-up cases exercised");
+    }
+
+    /** A bomb is kept while an ordinary answer exists against a small lead. */
+    private static void testKeepsBomb() {
+        int cases = 0;
+        for (long seed = 1; seed <= 30; seed++) {
+            DdzGame game = new DdzGame(seed * 211L);
+            int landlord = game.bidPosition();
+            game.setLandlord(landlord);
+            DdzSimpleAI ai = new DdzSimpleAI(seed * 17L);
+            ai.setLevel(DdzSimpleAI.LEVEL_HARD);
+            int[] move = ai.chooseMove(game, landlord);
+            if (move.length > 0 && DdzSimpleAI.typeOf(move) == SellType.BOMB
+                    && game.cardsLeft(landlord) > 4) {
+                List<int[]> legal = game.legalActions(landlord);
+                boolean hadAlternative = false;
+                for (int[] option : legal) {
+                    if (option.length > 0 && DdzSimpleAI.typeOf(option) != SellType.BOMB
+                            && DdzSimpleAI.typeOf(option) != SellType.KING_BOMB) {
+                        hadAlternative = true;
+                        break;
+                    }
+                }
+                check("ai.keepsBombWhileLeading", !hadAlternative,
+                        "seed " + seed + " opened with a bomb over ordinary plays");
+            } else {
+                cases++;
+            }
+        }
+        check("ai.bombHoldChecked", cases > 0, "hand never had an ordinary option");
+    }
+
+    /** When following, the answer is the cheapest one that still beats the table. */
+    private static void testCheapestAnswer() {
+        int checked = 0;
+        for (long seed = 1; seed <= 30; seed++) {
+            DdzGame game = new DdzGame(seed * 307L);
+            int landlord = game.bidPosition();
+            game.setLandlord(landlord);
+            int[] hand = game.hand(landlord);
+            int cheapest = hand[0];
+            for (int card : hand) {
+                if (DdzGame.rank(card) < DdzGame.rank(cheapest)) {
+                    cheapest = card;
+                }
+            }
+            game.play(landlord, new int[]{cheapest});
+            int follower = game.currentPosition();
+            if (DdzSimpleAI.isFarmer(game, follower)
+                    && DdzSimpleAI.isFarmer(game, landlord)) {
+                continue;
+            }
+            DdzSimpleAI ai = new DdzSimpleAI(seed * 19L);
+            ai.setLevel(DdzSimpleAI.LEVEL_HARD);
+            int[] reply = ai.chooseMove(game, follower);
+            if (reply.length == 0) {
+                continue;
+            }
+            SellType type = DdzSimpleAI.typeOf(reply);
+            if (type == SellType.SINGLE) {
+                // The chosen single must be the smallest legal one, not a wild
+                // overbid with the highest card in hand.
+                int chosen = DdzSimpleAI.highestRank(reply);
+                int smallestLegal = Integer.MAX_VALUE;
+                for (int[] option : game.legalActions(follower)) {
+                    if (option.length == 1 && DdzSimpleAI.typeOf(option) == SellType.SINGLE) {
+                        smallestLegal = Math.min(smallestLegal,
+                                DdzSimpleAI.highestRank(option));
+                    }
+                }
+                if (chosen != smallestLegal) {
+                    check("ai.cheapestAnswer", false, "seed " + seed
+                            + " answered a single with rank " + chosen
+                            + " while " + smallestLegal + " was legal");
+                } else {
+                    checked++;
+                }
+            }
+        }
+        check("ai.cheapestCaseChecked", checked > 0, "no single-answer cases exercised");
     }
 }

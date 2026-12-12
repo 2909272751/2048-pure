@@ -195,6 +195,9 @@
     <string name="ddz_farmer_short">农民</string>
     <string name="ddz_role_tag_landlord">地主</string>
     <string name="ddz_role_tag_farmer">农民</string>
+    <string name="ddz_stage_calling">叫牌中…</string>
+    <string name="ddz_stage_grabbing">抢牌中…</string>
+    <string name="ddz_stage_waiting">等待叫牌</string>
     <string name="ddz_left_count">剩 %1$d 张</string>
     <string name="ddz_your_turn_short">轮到你出牌 %1$d 秒</string>
     <string name="ddz_ready_shout">报单！</string>
@@ -223,9 +226,10 @@
     <string name="ddz_tip_lead">你先出牌，可点「提示」自动选牌</string>
 
     <!-- Status lines -->
-    <string name="ddz_status_bidding">叫地主中…</string>
-    <string name="ddz_status_grabbing">抢地主中…</string>
-    <string name="ddz_status_doubling">加倍中…</string>
+    <string name="ddz_status_bidding">%1$s 正在叫地主…</string>
+    <string name="ddz_status_you_bid">轮到你叫地主，叫还是不叫？</string>
+    <string name="ddz_status_grabbing">有人叫了地主，正在抢地主…</string>
+    <string name="ddz_status_doubling">地主已定，三家正在加倍…</string>
     <string name="ddz_status_thinking">%1$s 出牌中…</string>
     <string name="ddz_new_trick">%1$s 手中的牌出完了，开始新一轮</string>
     <string name="ddz_all_passed">三家都不叫，重新发牌</string>

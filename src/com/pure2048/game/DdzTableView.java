@@ -458,6 +458,8 @@ public final class DdzTableView extends View {
     /** Seat that has to act now, covering the bidding stages as well as play. */
     private int actingSeat() {
         switch (game.phase()) {
+            case BIDDING:
+                return game.bidPosition();
             case GRABBING:
                 return game.grabPosition();
             case DOUBLING:
@@ -536,9 +538,23 @@ public final class DdzTableView extends View {
                 ? R.string.ddz_seat_next : R.string.ddz_seat_prev);
         canvas.drawText(name, avatarX + avatarR + dp(8f), cy - dp(20f), text);
         text.setTextAlign(Paint.Align.CENTER);
-        // The official client only shows a role line once bidding settles;
-        // before that the avatar alone identifies the seat.
-        if (landlordKnown()) {
+        // Before bidding settles the role is open, so name the stage the seat is
+        // in instead — that is what tells the player who is calling.
+        if (!landlordKnown()) {
+            String stage;
+            if (game.phase() == DdzGame.Phase.BIDDING && game.bidPosition() == seat) {
+                stage = getResources().getString(R.string.ddz_stage_calling);
+            } else if (game.phase() == DdzGame.Phase.GRABBING
+                    && game.grabPosition() == seat) {
+                stage = getResources().getString(R.string.ddz_stage_grabbing);
+            } else {
+                stage = getResources().getString(R.string.ddz_stage_waiting);
+            }
+            text.setTextSize(dp(10f));
+            text.setColor(acting && game.bidPosition() == seat
+                    ? DdzArt.GOLD : DdzArt.CREAM_DIM);
+            canvas.drawText(stage, avatarX + avatarR + dp(8f), cy - dp(6f), text);
+        } else {
             String role = getResources().getString(landlord
                     ? R.string.ddz_role_tag_landlord : R.string.ddz_role_tag_farmer);
             text.setTextSize(dp(10f));
@@ -863,11 +879,14 @@ public final class DdzTableView extends View {
             fill.setColor(seconds <= 5 ? 0xFFFF7E6B : DdzArt.GOLD);
             canvas.drawRoundRect(rect, dp(2f), dp(2f), fill);
             postInvalidateOnAnimation();
-        } else if (statusLine != null && game.phase() == DdzGame.Phase.PLAYING) {
+        } else if (statusLine != null) {
             text.setTypeface(Ui.black());
             text.setTextSize(dp(13f));
             text.setColor(DdzArt.CREAM_DIM);
             canvas.drawText(statusLine, w / 2f, statusY, text);
+            if (game.phase() != DdzGame.Phase.PLAYING) {
+                postInvalidateOnAnimation();
+            }
         }
     }
 

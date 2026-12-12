@@ -9,8 +9,8 @@
 param(
     [string]$SdkRoot = '',
     [string]$JdkHome = '',
-    [string]$VersionName = '2.9.0',
-    [int]$VersionCode = 38,
+    [string]$VersionName = '2.9.1',
+    [int]$VersionCode = 39,
     [switch]$SkipTests,
     [switch]$SkipIcon,
     [string]$BuildToolsVersion = '',
@@ -175,10 +175,7 @@ if (-not $SkipTests) {
         ForEach-Object { $_.FullName }
     $testFiles += Get-ChildItem (Join-Path $root 'test') -Recurse -Filter '*.java' |
         ForEach-Object { $_.FullName }
-    $testOnnx = Join-Path $project 'libs\onnxruntime.jar'
-    $testCp = @()
-    if (Test-Path $testOnnx) { $testCp = @('-classpath', $testOnnx) }
-    & $javac --release 8 -encoding UTF-8 @testCp -d $testOut @testFiles
+    & $javac --release 8 -encoding UTF-8 -d $testOut @testFiles
     if ($LASTEXITCODE -ne 0) {
         throw 'engine test compilation failed'
     }
@@ -193,10 +190,6 @@ if (-not $SkipTests) {
     & $java -cp $testOut com.pure2048.games.DdzTests
     if ($LASTEXITCODE -ne 0) {
         throw 'doudizhu rules tests failed'
-    }
-    & $java -cp $testOut com.pure2048.games.DdzFeatureTests
-    if ($LASTEXITCODE -ne 0) {
-        throw 'doudizhu feature tests failed'
     }
     & $java -cp $testOut com.pure2048.games.DdzGameTests
     if ($LASTEXITCODE -ne 0) {
@@ -236,9 +229,7 @@ Step 'Compiling Java sources'
 $sources = @()
 $sources += Get-ChildItem (Join-Path $root 'src') -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }
 $sources += Get-ChildItem $genDir -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }
-$onnxJar = Join-Path $project 'libs\onnxruntime.jar'
 $mainCp = $androidJar
-if (Test-Path $onnxJar) { $mainCp = $androidJar + ';' + $onnxJar }
 & $javac --release 8 -encoding UTF-8 -classpath $mainCp -d $classesDir @sources
 if ($LASTEXITCODE -ne 0) {
     throw 'javac failed'
@@ -252,8 +243,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 # The ONNX Runtime jar must be dexed too, not just put on the compile classpath.
 $dexInputs = @($classesJar)
-$ortJar = Join-Path $project 'libs\onnxruntime.jar'
-if (Test-Path $ortJar) { $dexInputs += $ortJar }
 & $d8 --release --min-api 21 --lib $androidJar --output $dexDir @dexInputs
 if ($LASTEXITCODE -ne 0) {
     throw 'd8 failed'

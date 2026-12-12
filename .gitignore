@@ -2,9 +2,8 @@
 out/
 dist/
 
-# Large model / native runtime binaries the APK needs; keep them out of git
-assets/
-libs/
+# Local archive of the retired ONNX model AI (not part of the app any more)
+archive/
 
 # Local signing material (never published)
 keystore/
