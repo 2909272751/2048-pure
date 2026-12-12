@@ -1466,8 +1466,15 @@ public final class DdzTableView extends View {
                 }
                 int index = hitCard(event.getX(), event.getY());
                 if (index >= 0 && index != lastSwipeCard) {
+                    // A fast drag can jump several cards between move events, so
+                    // fill in every card between the last one and this one; that
+                    // is what a finger swipe across a hand is meant to pick.
+                    int from = Math.min(lastSwipeCard, index);
+                    int to = Math.max(lastSwipeCard, index);
+                    for (int i = from; i <= to; i++) {
+                        setSelected(i, swipeAdd);
+                    }
                     lastSwipeCard = index;
-                    setSelected(index, swipeAdd);
                     notifySelection();
                 }
                 return true;

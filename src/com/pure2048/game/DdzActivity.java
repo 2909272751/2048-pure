@@ -23,8 +23,15 @@ import java.util.List;
 public final class DdzActivity extends ThemedActivity implements DdzTableView.Listener {
 
     private static final int PLAYER_SEAT = 0;
-    private static final long AI_THINK_MIN_MS = 700L;
-    private static final long AI_THINK_MAX_MS = 1500L;
+    /**
+     * Think time: fast enough that a round does not drag (a 20-play round would
+     * otherwise spend half a minute just waiting), slow enough to read as a
+     * person deciding. Passes come quicker than plays, the way people act.
+     */
+    private static final long AI_THINK_MIN_MS = 420L;
+    private static final long AI_THINK_MAX_MS = 980L;
+    private static final long AI_PASS_MIN_MS = 260L;
+    private static final long AI_PASS_MAX_MS = 620L;
     /** How long the player has to act before the game passes for them. */
     private static final long TURN_MS = 15000L;
     /** All three declined: redeal instead of forcing a silent landlord. */
@@ -466,8 +473,10 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         }
         int[] cards = table.selection();
         if (cards.length == 0) {
-            // A tap with nothing picked reads as "出最小的牌" in the official client.
-            cards = simpleAI.chooseMove(game, PLAYER_SEAT);
+            // A tap with nothing picked reads as "出最小的牌" in the official
+            // client: take the cheapest legal play rather than letting the AI
+            // decide (which might prefer to pass and leave the turn hanging).
+            cards = lowestLegalPlay();
             if (cards.length == 0) {
                 return;
             }
@@ -709,6 +718,27 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         return base;
     }
 
+    /** True when the seat's only legal action is to pass. */
+    private boolean onlyPassAvailable(int seat) {
+        if (game == null) {
+            return false;
+        }
+        List<int[]> legal = game.legalActions(seat);
+        for (int[] action : legal) {
+            if (action.length > 0) {
+                return false;
+            }
+        }
+        return !legal.isEmpty();
+    }
+
+    /** A pass is a quicker decision than picking a card to play. */
+    private long passThinkTime() {
+        float unit = simpleAI.nextUnit();
+        return AI_PASS_MIN_MS
+                + (long) ((AI_PASS_MAX_MS - AI_PASS_MIN_MS) * unit);
+    }
+
     /** Seat that has to act in the current bidding stage, or -1. */
     private int biddingActor() {
         if (game.phase() == DdzGame.Phase.BIDDING) {
@@ -778,13 +808,8 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         return simpleAI.wantsLandlord(game, seat);
     }
 
-    /** Plays the smallest legal move for the player, used when time runs out. */
-    private void autoPlay() {
-        if (game == null || game.phase() != DdzGame.Phase.PLAYING
-                || game.currentPosition() != PLAYER_SEAT) {
-            return;
-        }
-        // The cheapest legal lead is what a person would throw when caught out.
+    /** The cheapest legal play; used when the player taps PLAY with nothing picked. */
+    private int[] lowestLegalPlay() {
         List<int[]> legal = game.legalActions(PLAYER_SEAT);
         int[] move = null;
         int lowest = Integer.MAX_VALUE;
@@ -798,7 +823,17 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
                 move = action;
             }
         }
-        if (move == null) {
+        return move == null ? new int[0] : move;
+    }
+
+    /** Plays the smallest legal move for the player, used when time runs out. */
+    private void autoPlay() {
+        if (game == null || game.phase() != DdzGame.Phase.PLAYING
+                || game.currentPosition() != PLAYER_SEAT) {
+            return;
+        }
+        int[] move = lowestLegalPlay();
+        if (move.length == 0) {
             // Nothing playable at all: fall back to the hint engine so the hand
             // can never wedge the table.
             move = simpleAI.advise(game, PLAYER_SEAT);
@@ -841,12 +876,16 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         }
         busy = true;
         updateButtons();
+        // A quick legal-action check decides whether this will be a pass, which
+        // is a lighter look than running the full advice search.
+        boolean willPass = game.lastPlay() != null
+                && onlyPassAvailable(game.currentPosition());
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
                 runAiTurn();
             }
-        }, thinkTime());
+        }, willPass ? passThinkTime() : thinkTime());
     }
 
     private void runAiTurn() {
