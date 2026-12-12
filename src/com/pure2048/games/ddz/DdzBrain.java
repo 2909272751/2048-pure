@@ -105,8 +105,14 @@ public final class DdzBrain {
         return sb.toString();
     }
 
+    /**
+     * Memoised hand plans. Hands differ every round, so this must not grow
+     * without bound: past the cap the table is simply cleared, which costs a
+     * little speed and keeps a long session from leaking memory.
+     */
     private static final java.util.Map<String, Integer> PLAYS_CACHE =
             new java.util.HashMap<String, Integer>();
+    private static final int PLAYS_CACHE_MAX = 4000;
     /** Node budget so one call stays inside a frame budget on a phone. */
     private static int nodesLeft;
 
@@ -337,6 +343,9 @@ public final class DdzBrain {
                 next[rank] -= copies;
                 best = Math.min(best, 1 + minPlays(next, total));
             }
+        }
+        if (PLAYS_CACHE.size() >= PLAYS_CACHE_MAX) {
+            PLAYS_CACHE.clear();
         }
         PLAYS_CACHE.put(key, Integer.valueOf(best));
         return best;

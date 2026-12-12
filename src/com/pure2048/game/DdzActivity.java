@@ -51,11 +51,16 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     private DdzResultView resultPanel;
     private boolean finished;
     private boolean busy;
+    /** True while the screen is in the background; blocks AI scheduling. */
+    private boolean paused;
     private long turnDeadline;
 
     private final Runnable turnTick = new Runnable() {
         @Override
         public void run() {
+            if (paused) {
+                return;
+            }
             if (game == null || game.isOver()
                     || game.phase() != DdzGame.Phase.PLAYING
                     || game.currentPosition() != PLAYER_SEAT) {
@@ -683,7 +688,7 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
      * flow stops as soon as it is the human's turn or play begins.
      */
     private void advanceBidding() {
-        if (game == null) {
+        if (game == null || paused) {
             return;
         }
         table.setGame(game, PLAYER_SEAT);
@@ -888,7 +893,7 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     // ---------------------------------------------------------------- AI turns
 
     private void scheduleAiTurn() {
-        if (busy) {
+        if (busy || paused) {
             return;
         }
         busy = true;
@@ -900,6 +905,10 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
+                if (paused) {
+                    busy = false;
+                    return;
+                }
                 runAiTurn();
             }
         }, willPass ? passThinkTime() : thinkTime());
@@ -1108,6 +1117,38 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     @Override
     public void onBackPressed() {
         finish();
+    }
+
+    @Override
+    protected void onPause() {
+        // Leaving the screen pauses the table: the AI must not keep playing
+        // behind the player's back while the app is in the background.
+        paused = true;
+        handler.removeCallbacksAndMessages(null);
+        stopTurnTimer();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        paused = false;
+        if (game == null || game.isOver()) {
+            return;
+        }
+        // Re-arm whatever was waiting when the app went away.
+        DdzGame.Phase phase = game.phase();
+        if (phase == DdzGame.Phase.PLAYING) {
+            if (game.currentPosition() == PLAYER_SEAT) {
+                startTurnTimer();
+            } else {
+                busy = false;
+                scheduleAiTurn();
+            }
+        } else if (phase != DdzGame.Phase.BIDDING || !busy) {
+            busy = false;
+            advanceBidding();
+        }
     }
 
     @Override
