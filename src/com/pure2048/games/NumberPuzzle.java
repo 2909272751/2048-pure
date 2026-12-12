@@ -138,7 +138,10 @@ public final class NumberPuzzle {
         return swap(from, record);
     }
 
-    /** Moves the tile at {@code index} into the blank when they are adjacent. */
+    /**
+     * Tapping a tile in the same row or column as the blank slides that whole
+     * row/column one cell towards the blank, so a long row can be moved at once.
+     */
     public boolean tapTile(int index) {
         if (index < 0 || index >= cells.length || index == blank) {
             return false;
@@ -147,20 +150,47 @@ public final class NumberPuzzle {
         int col = index % size;
         int blankRow = blank / size;
         int blankCol = blank % size;
-        if (Math.abs(row - blankRow) + Math.abs(col - blankCol) != 1) {
-            return false;
+
+        if (row == blankRow) {
+            recordHistory();
+            if (col > blankCol) {
+                for (int c = blankCol; c < col; c++) {
+                    cells[row * size + c] = cells[row * size + c + 1];
+                }
+            } else {
+                for (int c = blankCol; c > col; c--) {
+                    cells[row * size + c] = cells[row * size + c - 1];
+                }
+            }
+            cells[row * size + col] = 0;
+            blank = row * size + col;
+            moves++;
+            return true;
         }
-        return swap(index, true);
+
+        if (col == blankCol) {
+            recordHistory();
+            if (row > blankRow) {
+                for (int r = blankRow; r < row; r++) {
+                    cells[r * size + col] = cells[(r + 1) * size + col];
+                }
+            } else {
+                for (int r = blankRow; r > row; r--) {
+                    cells[r * size + col] = cells[(r - 1) * size + col];
+                }
+            }
+            cells[row * size + col] = 0;
+            blank = row * size + col;
+            moves++;
+            return true;
+        }
+
+        return false;
     }
 
     private boolean swap(int from, boolean record) {
         if (record) {
-            int[] snapshot = cells.clone();
-            snapshot = append(snapshot, moves);
-            history.add(snapshot);
-            if (history.size() > 3000) {
-                history.remove(0);
-            }
+            recordHistory();
         }
         cells[blank] = cells[from];
         cells[from] = 0;
@@ -169,6 +199,15 @@ public final class NumberPuzzle {
             moves++;
         }
         return true;
+    }
+
+    private void recordHistory() {
+        int[] snapshot = cells.clone();
+        snapshot = append(snapshot, moves);
+        history.add(snapshot);
+        if (history.size() > 3000) {
+            history.remove(0);
+        }
     }
 
     private static int[] append(int[] array, int value) {

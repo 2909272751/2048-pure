@@ -9,12 +9,13 @@
 param(
     [string]$SdkRoot = '',
     [string]$JdkHome = '',
-    [string]$VersionName = '2.1.0',
-    [int]$VersionCode = 5,
+    [string]$VersionName = '2.9.0',
+    [int]$VersionCode = 38,
     [switch]$SkipTests,
     [switch]$SkipIcon,
     [string]$BuildToolsVersion = '',
-    [string]$Platform = ''
+    [string]$Platform = '',
+    [string]$WorkDir = ''
 )
 
 # Native tools write warnings to stderr; with Stop that becomes a terminating
@@ -22,7 +23,13 @@ param(
 $ErrorActionPreference = 'Continue'
 $project = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $project
-$work = Join-Path $env:TEMP 'pure2048-build'
+# Some sandboxes deny Java write access to %TEMP%, so WorkDir can override it
+# (must be an ASCII path either way, for aapt2).
+if ($WorkDir -eq '') {
+    $work = Join-Path $env:TEMP 'pure2048-build'
+} else {
+    $work = $WorkDir
+}
 
 function Step([string]$text) {
     Write-Host ''
@@ -133,6 +140,9 @@ if (Test-Path $work) {
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 Copy-Item (Join-Path $project 'src') (Join-Path $work 'src') -Recurse
 Copy-Item (Join-Path $project 'res') (Join-Path $work 'res') -Recurse
+if (Test-Path (Join-Path $project 'assets')) {
+    Copy-Item (Join-Path $project 'assets') (Join-Path $work 'assets') -Recurse
+}
 Copy-Item (Join-Path $project 'test') (Join-Path $work 'test') -Recurse
 Copy-Item (Join-Path $project 'AndroidManifest.xml') (Join-Path $work 'AndroidManifest.xml')
 
@@ -161,11 +171,14 @@ if (-not $SkipTests) {
     $testFiles = @()
     $testFiles += Get-ChildItem (Join-Path $root 'src\com\pure2048\core') -Filter '*.java' |
         ForEach-Object { $_.FullName }
-    $testFiles += Get-ChildItem (Join-Path $root 'src\com\pure2048\games') -Filter '*.java' |
+    $testFiles += Get-ChildItem (Join-Path $root 'src\com\pure2048\games') -Filter '*.java' -Recurse |
         ForEach-Object { $_.FullName }
     $testFiles += Get-ChildItem (Join-Path $root 'test') -Recurse -Filter '*.java' |
         ForEach-Object { $_.FullName }
-    & $javac --release 8 -encoding UTF-8 -d $testOut @testFiles
+    $testOnnx = Join-Path $project 'libs\onnxruntime.jar'
+    $testCp = @()
+    if (Test-Path $testOnnx) { $testCp = @('-classpath', $testOnnx) }
+    & $javac --release 8 -encoding UTF-8 @testCp -d $testOut @testFiles
     if ($LASTEXITCODE -ne 0) {
         throw 'engine test compilation failed'
     }
@@ -176,6 +189,26 @@ if (-not $SkipTests) {
     & $java -cp $testOut com.pure2048.games.GameTests
     if ($LASTEXITCODE -ne 0) {
         throw 'mini game tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.DdzTests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'doudizhu rules tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.DdzFeatureTests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'doudizhu feature tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.DdzGameTests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'doudizhu game tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.DdzAITests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'doudizhu AI tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.TableGameTests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'table game tests failed'
     }
 }
 
@@ -203,7 +236,10 @@ Step 'Compiling Java sources'
 $sources = @()
 $sources += Get-ChildItem (Join-Path $root 'src') -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }
 $sources += Get-ChildItem $genDir -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }
-& $javac --release 8 -encoding UTF-8 -classpath $androidJar -d $classesDir @sources
+$onnxJar = Join-Path $project 'libs\onnxruntime.jar'
+$mainCp = $androidJar
+if (Test-Path $onnxJar) { $mainCp = $androidJar + ';' + $onnxJar }
+& $javac --release 8 -encoding UTF-8 -classpath $mainCp -d $classesDir @sources
 if ($LASTEXITCODE -ne 0) {
     throw 'javac failed'
 }
@@ -214,7 +250,11 @@ $classesJar = Join-Path $out 'classes.jar'
 if ($LASTEXITCODE -ne 0) {
     throw 'jar failed'
 }
-& $d8 --release --min-api 21 --lib $androidJar --output $dexDir $classesJar
+# The ONNX Runtime jar must be dexed too, not just put on the compile classpath.
+$dexInputs = @($classesJar)
+$ortJar = Join-Path $project 'libs\onnxruntime.jar'
+if (Test-Path $ortJar) { $dexInputs += $ortJar }
+& $d8 --release --min-api 21 --lib $androidJar --output $dexDir @dexInputs
 if ($LASTEXITCODE -ne 0) {
     throw 'd8 failed'
 }
@@ -224,6 +264,32 @@ Step 'Packaging APK'
 $unsigned = Join-Path $out 'app-unsigned.apk'
 Copy-Item $baseApk $unsigned -Force
 & $jar --update --file $unsigned -C $dexDir classes.dex
+$libsRoot = Join-Path $project 'libs'
+if (Test-Path $libsRoot) {
+    $libStage = Join-Path $out 'lib-stage'
+    if (Test-Path $libStage) { Remove-Item $libStage -Recurse -Force }
+    $abiDirs = Get-ChildItem $libsRoot -Directory | Where-Object { $_.Name -ne 'x86_64' -or $env:MG_ALL_ABIS -eq '1' }
+    foreach ($abi in $abiDirs) {
+        $target = Join-Path $libStage ('lib\' + $abi.Name)
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        Copy-Item (Join-Path $abi.FullName '*.so') $target
+        Write-Host ("    native libs: " + $abi.Name)
+    }
+    if (Test-Path $libStage) {
+        & $jar --update --file $unsigned -C $libStage .
+        if ($LASTEXITCODE -ne 0) { throw 'packaging native libs failed' }
+    }
+}
+if (Test-Path (Join-Path $root 'assets')) {
+    $assetsStage = Join-Path $out 'assets-stage'
+    if (Test-Path $assetsStage) { Remove-Item $assetsStage -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $assetsStage | Out-Null
+    Copy-Item (Join-Path $root 'assets') (Join-Path $assetsStage 'assets') -Recurse
+    & $jar --update --file $unsigned -C $assetsStage .
+    if ($LASTEXITCODE -ne 0) {
+        throw 'packaging assets failed'
+    }
+}
 if ($LASTEXITCODE -ne 0) {
     throw 'packaging classes.dex failed'
 }
@@ -277,6 +343,35 @@ Step 'APK summary'
 $size = [Math]::Round((Get-Item $published).Length / 1KB, 1)
 Write-Host ''
 Write-Host ('APK OK  ->  ' + $published + '  (' + $size + ' KB)') -ForegroundColor Green
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

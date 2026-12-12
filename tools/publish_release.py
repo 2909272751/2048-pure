@@ -65,7 +65,7 @@ def api(method, path, payload=None, raw=None, content_type="application/json",
                 continue
             print(f"HTTP {error.code} {method} {path}\n{body[:800]}")
             raise
-        except (urllib.error.URLError, http.client.RemoteDisconnected, ConnectionError, TimeoutError) as error:
+        except (urllib.error.URLError, http.client.RemoteDisconnected, http.client.IncompleteRead, ConnectionError, TimeoutError) as error:
             last_error = error
             if attempt < 4:
                 print(f"  network hiccup ({type(error).__name__}), retry {attempt + 1}")
@@ -121,7 +121,11 @@ def main():
     files = collect_files()
     print(f"publishing {len(files)} files")
 
-    branch = read_repo_default_branch()
+    try:
+        branch = read_repo_default_branch()
+    except Exception as error:
+        print("default branch lookup failed, assuming main:", type(error).__name__)
+        branch = "main"
     print("default branch:", branch)
     ref = read_ref(branch)
     if ref is None:
@@ -130,7 +134,11 @@ def main():
     if ref is None:
         # Last resort: ask the API for the repo again; the commit may have landed
         # on a differently named branch.
-        branch = read_repo_default_branch()
+        try:
+            branch = read_repo_default_branch()
+        except Exception as error:
+            print("default branch lookup failed, assuming main:", type(error).__name__)
+            branch = "main"
         ref = read_ref(branch)
     parents = [ref["object"]["sha"]] if ref else []
     print("parent:", parents[0] if parents else "none")
@@ -164,7 +172,10 @@ def main():
         api("POST", f"/repos/{OWNER}/{REPO}/git/refs", {
             "ref": "refs/heads/main", "sha": commit["sha"],
         })
-    api("PATCH", f"/repos/{OWNER}/{REPO}", {"default_branch": "main"})
+    try:
+        api("PATCH", f"/repos/{OWNER}/{REPO}", {"default_branch": "main"})
+    except Exception as error:
+        print("default branch patch skipped:", type(error).__name__)
     print("branch main ->", commit["sha"])
 
     with open(APK, "rb") as handle:

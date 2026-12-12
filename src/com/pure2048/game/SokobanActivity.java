@@ -4,6 +4,7 @@ import android.view.View;
 import android.widget.TextView;
 
 import com.pure2048.games.Sokoban;
+import com.pure2048.games.SokobanHint;
 import com.pure2048.games.SokobanLevels;
 
 /** Sokoban screen: swipe to move, undo, restart, level progress. */
@@ -32,8 +33,21 @@ public final class SokobanActivity extends ThemedActivity implements SokobanView
 
         TextView undo = findViewById(R.id.undo);
         TextView retry = findViewById(R.id.retry);
+        final TextView hint = findViewById(R.id.hint);
         styleButton(undo, false);
+        styleButton(hint, false);
         styleButton(retry, true);
+        hint.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                SokobanHint.Hint found = SokobanHint.find(game);
+                if (found == null) {
+                    return;
+                }
+                board.showHint(found.boxX, found.boxY, found.toX, found.toY);
+                Haptics.fire(SokobanActivity.this, store, Haptics.LIGHT);
+            }
+        });
 
         findViewById(R.id.back).setOnClickListener(new View.OnClickListener() {
             @Override

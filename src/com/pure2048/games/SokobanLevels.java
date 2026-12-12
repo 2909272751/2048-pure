@@ -1,74 +1,19 @@
 package com.pure2048.games;
 
-/** Hand made Sokoban levels, ordered from trivial to tricky. */
+/**
+ * Level source for the Sokoban game. Ships the Microban set (111 phone-sized
+ * puzzles out of David W. Skinner's 155) instead of hand-rolled easy levels.
+ */
 public final class SokobanLevels {
 
     private SokobanLevels() {
     }
 
-    public static final String[][] LEVELS = {
-            {
-                    "#######",
-                    "#     #",
-                    "# .$@ #",
-                    "#     #",
-                    "#######"
-            },
-            {
-                    "#######",
-                    "#     #",
-                    "#  .  #",
-                    "#  $  #",
-                    "#  @  #",
-                    "#######"
-            },
-            {
-                    "#########",
-                    "#       #",
-                    "# .$ $.#",
-                    "#   @   #",
-                    "#########"
-            },
-            {
-                    "#######",
-                    "#     #",
-                    "# . . #",
-                    "# $ $ #",
-                    "#  @  #",
-                    "#######"
-            },
-            {
-                    "########",
-                    "#      #",
-                    "#  #   #",
-                    "# .$   #",
-                    "#  @   #",
-                    "########"
-            },
-            {
-                    "#########",
-                    "#       #",
-                    "# . . . #",
-                    "# $ $ $ #",
-                    "#   @   #",
-                    "#########"
-            },
-            {
-                    "##########",
-                    "#        #",
-                    "#  $  .  #",
-                    "#  @     #",
-                    "#  $  .  #",
-                    "#        #",
-                    "##########"
-            }
-    };
-
     public static int count() {
-        return LEVELS.length;
+        return MicrobanLevels.count();
     }
 
     public static String[] level(int index) {
-        return LEVELS[index % LEVELS.length];
+        return MicrobanLevels.level(index);
     }
 }

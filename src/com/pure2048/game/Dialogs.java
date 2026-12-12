@@ -482,6 +482,170 @@ final class Dialogs {
         return row;
     }
 
+    // ---------------------------------------------------------------- doudizhu
+
+    interface DdzSettingsCallback {
+        void onSound(boolean on);
+
+        void onCounter(boolean on);
+
+        void onSort(boolean on);
+
+        void onShuffle(boolean on);
+    }
+
+    /** The four switches the official client keeps behind its cog. */
+    static void ddzSettings(final Activity activity, final Store store,
+                            final DdzSettingsCallback callback) {
+        final Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(0xFF1B5E3F, Ui.dp(activity, 20f),
+                0x80EFC96E, Ui.dp(activity, 1.2f)));
+        int pad = Ui.dpi(activity, 20f);
+        card.setPadding(pad, Ui.dpi(activity, 16f), pad, Ui.dpi(activity, 14f));
+
+        TextView heading = text(activity, activity.getString(R.string.ddz_settings),
+                18f, DdzArt.CREAM);
+        heading.setTypeface(Ui.black());
+        card.addView(heading);
+
+        card.addView(ddzToggle(activity, activity.getString(R.string.ddz_sound_toggle),
+                store.ddzSound(), new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        store.setDdzSound(isChecked);
+                        callback.onSound(isChecked);
+                    }
+                }));
+        card.addView(ddzToggle(activity, activity.getString(R.string.ddz_counter_toggle),
+                store.ddzCounter(), new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        store.setDdzCounter(isChecked);
+                        callback.onCounter(isChecked);
+                    }
+                }));
+        card.addView(ddzToggle(activity, activity.getString(R.string.ddz_sort_toggle),
+                store.ddzAutoSort(), new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        store.setDdzAutoSort(isChecked);
+                        callback.onSort(isChecked);
+                    }
+                }));
+        card.addView(ddzToggle(activity, activity.getString(R.string.ddz_shuffle_toggle),
+                store.ddzShuffle(), new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        store.setDdzShuffle(isChecked);
+                        callback.onShuffle(isChecked);
+                    }
+                }));
+
+        TextView close = text(activity, activity.getString(R.string.close), 14f, 0xFF3A2410);
+        close.setTypeface(Ui.black());
+        close.setGravity(Gravity.CENTER);
+        close.setClickable(true);
+        close.setBackground(Ui.ripple(0xFFE9BE55, Ui.dp(activity, 16f), 0x55FFFFFF));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dpi(activity, 44f));
+        closeParams.topMargin = Ui.dpi(activity, 18f);
+        card.addView(close, closeParams);
+
+        dialog.setContentView(card);
+        dialog.setCanceledOnTouchOutside(true);
+        sizeAndShow(activity, dialog, card, 0.8f, 380f, 0.85f);
+    }
+
+    private static View ddzToggle(Activity activity, String label, boolean checked,
+                                  CompoundButton.OnCheckedChangeListener listener) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Ui.dpi(activity, 12f);
+        row.setLayoutParams(params);
+        TextView name = text(activity, label, 14f, DdzArt.CREAM);
+        name.setTypeface(Ui.medium());
+        row.addView(name, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch toggle = new Switch(activity);
+        toggle.setChecked(checked);
+        toggle.setOnCheckedChangeListener(listener);
+        row.addView(toggle);
+        return row;
+    }
+
+    /**
+     * Rules sheet for Doudizhu: how the bid stages work, the card order, the
+     * legal combinations and how the score is multiplied.
+     */
+    static void ddzRules(final Activity activity, Palette palette) {
+        final Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(palette.cardBg, Ui.dp(activity, 20f)));
+        int pad = Ui.dpi(activity, 20f);
+        card.setPadding(pad, Ui.dpi(activity, 16f), pad, Ui.dpi(activity, 14f));
+
+        TextView heading = text(activity, activity.getString(R.string.ddz_rules_title),
+                19f, palette.text);
+        heading.setTypeface(Ui.black());
+        card.addView(heading);
+
+        addRule(card, activity, palette, R.string.ddz_rule_bid_title, R.string.ddz_rule_bid);
+        addRule(card, activity, palette, R.string.ddz_rule_order_title, R.string.ddz_rule_order);
+        addRule(card, activity, palette, R.string.ddz_rule_combo_title, R.string.ddz_rule_combo);
+        addRule(card, activity, palette, R.string.ddz_rule_score_title, R.string.ddz_rule_score);
+        addRule(card, activity, palette, R.string.ddz_rule_controls_title, R.string.ddz_rule_controls);
+
+        TextView close = button(activity, palette, activity.getString(R.string.close), true);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dpi(activity, 46f));
+        closeParams.topMargin = Ui.dpi(activity, 16f);
+        card.addView(close, closeParams);
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setClipToPadding(false);
+        scroll.addView(card, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dialog.setContentView(scroll);
+        dialog.setCanceledOnTouchOutside(true);
+        sizeAndShow(activity, dialog, card, 0.9f, 520f, 0.9f);
+    }
+
+    private static void addRule(LinearLayout card, Activity activity, Palette palette,
+                                int titleRes, int bodyRes) {
+        TextView title = text(activity, activity.getString(titleRes), 13f, palette.text);
+        title.setTypeface(Ui.medium());
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = Ui.dpi(activity, 12f);
+        card.addView(title, titleParams);
+        TextView body = text(activity, activity.getString(bodyRes), 12.5f, palette.textDim);
+        body.setLineSpacing(Ui.dp(activity, 4f), 1f);
+        card.addView(body, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
     static String duration(long millis) {
         long seconds = Math.max(0L, millis) / 1000L;
         long hours = seconds / 3600L;

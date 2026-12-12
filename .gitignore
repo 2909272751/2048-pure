@@ -2,6 +2,10 @@
 out/
 dist/
 
+# Large model / native runtime binaries the APK needs; keep them out of git
+assets/
+libs/
+
 # Local signing material (never published)
 keystore/
 

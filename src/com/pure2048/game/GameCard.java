@@ -12,10 +12,11 @@ final class GameCard extends View {
 
     static final int GAME_2048 = 0;
     static final int SOKOBAN = 1;
-    static final int KLOTSKI = 2;
-    static final int JUMP = 3;
-    static final int BALL = 4;
     static final int NUMBER = 5;
+    static final int STACK = 6;
+    static final int DDZ = 7;
+    static final int G24 = 8;
+    static final int BJ21 = 9;
 
     private static final float CARD_RADIUS_DP = 20f;
 
@@ -148,32 +149,72 @@ final class GameCard extends View {
                 canvas.drawCircle(cx + s * 0.45f, cy + s * 0.45f, s * 0.55f, stroke);
                 break;
             }
-            case KLOTSKI: {
-                float s = unit * 0.5f;
+            case BJ21: {
+                float cw = r * 0.32f;
+                float ch = cw * 1.42f;
+                for (int i = 1; i >= 0; i--) {
+                    float left = cx - cw * 0.55f + i * cw * 0.42f;
+                    float top = cy - ch * 0.55f + i * ch * 0.12f;
+                    rect.set(left, top, left + cw, top + ch);
+                    fill.setColor(i == 0 ? 0xFFFFFFFF : 0xFFFBF4E6);
+                    canvas.drawRoundRect(rect, cw * 0.18f, cw * 0.18f, fill);
+                    stroke.setStyle(Paint.Style.STROKE);
+                    stroke.setStrokeWidth(r * 0.05f);
+                    stroke.setColor(0xFF2A2A2A);
+                    canvas.drawRoundRect(rect, cw * 0.18f, cw * 0.18f, stroke);
+                }
                 fill.setColor(accent);
-                rect.set(cx - s, cy - s, cx + s * 0.1f, cy + s * 0.1f);
-                canvas.drawRoundRect(rect, s * 0.18f, s * 0.18f, fill);
-                fill.setColor(blend(accent, Color.BLACK, 0.18f));
-                rect.set(cx + s * 0.25f, cy - s, cx + s * 1.05f, cy - s * 0.35f);
-                canvas.drawRoundRect(rect, s * 0.16f, s * 0.16f, fill);
-                rect.set(cx - s, cy + s * 0.3f, cx - s * 0.35f, cy + s * 1.05f);
-                canvas.drawRoundRect(rect, s * 0.16f, s * 0.16f, fill);
-                rect.set(cx + s * 0.3f, cy + s * 0.3f, cx + s * 0.95f, cy + s * 0.95f);
-                canvas.drawRoundRect(rect, s * 0.16f, s * 0.16f, fill);
+                canvas.drawCircle(cx + cw * 0.62f, cy + ch * 0.36f, r * 0.13f, fill);
                 break;
             }
-            case JUMP: {
-                stroke.setStyle(Paint.Style.STROKE);
-                stroke.setStrokeWidth(r * 0.1f);
-                stroke.setColor(accent);
-                rect.set(cx - r * 0.8f, cy - r * 0.1f, cx - r * 0.1f, cy + r * 0.45f);
-                canvas.drawArc(rect, 200f, 140f, false, stroke);
-                fill.setColor(accent);
-                rect.set(cx - r * 0.95f, cy + r * 0.5f, cx - r * 0.25f, cy + r * 0.75f);
-                canvas.drawRoundRect(rect, r * 0.08f, r * 0.08f, fill);
-                rect.set(cx + r * 0.3f, cy + r * 0.5f, cx + r * 1.0f, cy + r * 0.75f);
-                canvas.drawRoundRect(rect, r * 0.08f, r * 0.08f, fill);
-                canvas.drawCircle(cx + r * 0.55f, cy - r * 0.35f, r * 0.17f, fill);
+            case G24: {
+                float t = r * 0.30f;
+                for (int i = 0; i < 4; i++) {
+                    float x = cx + (i % 2 == 0 ? -t * 1.05f : t * 0.05f);
+                    float y = cy + (i / 2 == 0 ? -t * 1.05f : t * 0.05f);
+                    rect.set(x, y, x + t, y + t);
+                    fill.setColor(0xFFFFFFFF);
+                    canvas.drawRoundRect(rect, t * 0.2f, t * 0.2f, fill);
+                    stroke.setStyle(Paint.Style.STROKE);
+                    stroke.setStrokeWidth(r * 0.05f);
+                    stroke.setColor(0xFF2A2A2A);
+                    canvas.drawRoundRect(rect, t * 0.2f, t * 0.2f, stroke);
+                }
+                text.setColor(accent);
+                text.setTextSize(r * 0.30f);
+                text.setTypeface(Ui.black());
+                canvas.drawText("24", cx, cy + r * 0.11f, text);
+                break;
+            }
+            case DDZ: {
+                float cw = r * 0.34f;
+                float ch = cw * 1.4f;
+                int[] cols = {0xFFFCF8EF, 0xFFFCF8EF, 0xFFFCF8EF};
+                for (int i = 0; i < 3; i++) {
+                    rect.set(cx - cw * 1.1f + i * cw * 0.72f, cy - ch * 0.5f + i * ch * 0.16f,
+                            cx - cw * 1.1f + i * cw * 0.72f + cw,
+                            cy - ch * 0.5f + i * ch * 0.16f + ch);
+                    fill.setColor(cols[i]);
+                    canvas.drawRoundRect(rect, cw * 0.2f, cw * 0.2f, fill);
+                    stroke.setStyle(Paint.Style.STROKE);
+                    stroke.setStrokeWidth(r * 0.05f);
+                    stroke.setColor(0xFF2A2A2A);
+                    canvas.drawRoundRect(rect, cw * 0.2f, cw * 0.2f, stroke);
+                }
+                fill.setColor(0xFFD0402F);
+                canvas.drawCircle(cx + cw * 0.62f, cy + ch * 0.34f, r * 0.16f, fill);
+                break;
+            }
+            case STACK: {
+                float s = r * 0.30f;
+                int[] cols = {0xFFE05A47, 0xFF5B8DB8, 0xFF7FB069};
+                for (int i = 0; i < 3; i++) {
+                    rect.set(cx - s * 1.15f + i * s * 0.78f, cy - s * 0.9f + i * s * 0.30f,
+                            cx - s * 1.15f + i * s * 0.78f + s * 1.5f,
+                            cy - s * 0.9f + i * s * 0.30f + s * 1.5f);
+                    fill.setColor(cols[i]);
+                    canvas.drawRoundRect(rect, s * 0.32f, s * 0.32f, fill);
+                }
                 break;
             }
             case NUMBER: {
@@ -195,19 +236,7 @@ final class GameCard extends View {
                     }
                 }
                 break;
-            }
-            case BALL:
-            default: {
-                stroke.setStyle(Paint.Style.STROKE);
-                stroke.setStrokeWidth(r * 0.16f);
-                stroke.setColor(accent);
-                rect.set(cx - r * 0.72f, cy - r * 0.45f, cx + r * 0.72f, cy + r * 0.45f);
-                canvas.drawArc(rect, 200f, 300f, false, stroke);
-                fill.setColor(accent);
-                canvas.drawCircle(cx + r * 0.1f, cy - r * 0.72f, r * 0.2f, fill);
-                break;
-            }
-        }
+            }        }
     }
 
     private static int blend(int base, int overlay, float t) {

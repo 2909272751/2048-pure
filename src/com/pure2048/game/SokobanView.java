@@ -25,6 +25,11 @@ public final class SokobanView extends View {
     private final RectF rect = new RectF();
 
     private Sokoban game;
+    private int hintBoxX = -1;
+    private int hintBoxY = -1;
+    private int hintToX = -1;
+    private int hintToY = -1;
+    private long hintAt;
     private Palette palette;
     private Listener listener;
     private float touchSlop;
@@ -62,6 +67,22 @@ public final class SokobanView extends View {
         this.listener = listener;
     }
 
+    /** Highlights the box the player should push and where it will land. */
+    void showHint(int boxX, int boxY, int toX, int toY) {
+        this.hintBoxX = boxX;
+        this.hintBoxY = boxY;
+        this.hintToX = toX;
+        this.hintToY = toY;
+        this.hintAt = SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    void clearHint() {
+        hintBoxX = -1;
+        hintToX = -1;
+        invalidate();
+    }
+
     void setGame(Sokoban game) {
         this.game = game;
         this.animating = false;
@@ -70,6 +91,7 @@ public final class SokobanView extends View {
     }
 
     void animateFrom(int playerX, int playerY, int[] boxX, int[] boxY) {
+        clearHint();
         animPlayerX = playerX;
         animPlayerY = playerY;
         animBoxX = boxX;
@@ -154,6 +176,28 @@ public final class SokobanView extends View {
             }
             drawBox(canvas, left + (cellX + 0.5f) * cell, top + (cellY + 0.5f) * cell, cell,
                     game.isTarget((int) cellX, (int) cellY));
+        }
+
+        // Hint highlight: ring around the box, arrow to its destination.
+        if (hintBoxX >= 0 && game != null && !game.isSolved()) {
+            float pulse = 0.5f + 0.5f * (float) Math.sin(
+                    (SystemClock.uptimeMillis() - hintAt) / 180.0);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(cell * 0.07f);
+            stroke.setColor(0xFF5B8DB8);
+            stroke.setAlpha((int) (150 + 105 * pulse));
+            rect.set(left + hintBoxX * cell + cell * 0.08f,
+                    top + hintBoxY * cell + cell * 0.08f,
+                    left + (hintBoxX + 1) * cell - cell * 0.08f,
+                    top + (hintBoxY + 1) * cell - cell * 0.08f);
+            canvas.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, stroke);
+            stroke.setAlpha(255);
+            fill.setColor(0x555B8DB8);
+            rect.set(left + hintToX * cell + cell * 0.22f,
+                    top + hintToY * cell + cell * 0.22f,
+                    left + (hintToX + 1) * cell - cell * 0.22f,
+                    top + (hintToY + 1) * cell - cell * 0.22f);
+            canvas.drawRoundRect(rect, cell * 0.14f, cell * 0.14f, fill);
         }
 
         float px = game.playerX();

@@ -32,62 +32,79 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
-            android:text="@string/game_jump"
+            android:text="@string/game_stack"
             android:textSize="18sp" />
 
         <TextView
-            android:id="@+id/score"
+            android:id="@+id/meta"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-black"
-            android:text="0"
-            android:textSize="24sp" />
-
-        <TextView
-            android:id="@+id/best"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
             android:textSize="13sp" />
     </LinearLayout>
 
-    <FrameLayout
+    <com.pure2048.game.StackMatchView
+        android:id="@+id/board"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <com.pure2048.game.JumpView
-            android:id="@+id/board"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-    </FrameLayout>
+        android:layout_weight="1" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="18dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="16dp">
+        android:paddingStart="12dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
 
         <TextView
-            android:id="@+id/hint"
+            android:id="@+id/undo"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="46dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
-            android:text="@string/jump_hint"
-            android:textSize="12sp" />
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/stack_undo"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/shuffle"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/stack_shuffle"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/remove"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/stack_remove"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/retry"
-            android:layout_width="96dp"
-            android:layout_height="44dp"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
             android:text="@string/retry"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

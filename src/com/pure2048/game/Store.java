@@ -184,15 +184,6 @@ public final class Store {
     public void setJumpBest(int score) {
         prefs.edit().putInt("jump_best", Math.max(0, score)).apply();
     }
-
-    public int ballBest() {
-        return prefs.getInt("ball_best", 0);
-    }
-
-    public void setBallBest(int score) {
-        prefs.edit().putInt("ball_best", Math.max(0, score)).apply();
-    }
-
     // ------------------------------------------------------- number puzzle
 
     public int numberSize() {
@@ -224,6 +215,99 @@ public final class Store {
         prefs.edit().remove("number_state").apply();
     }
 
+    // --------------------------------------------------------- stack match
+
+    public int stackLevel() {
+        return clamp(prefs.getInt("stack_level", 1), 1, 99);
+    }
+
+    public void setStackLevel(int level) {
+        prefs.edit().putInt("stack_level", Math.max(1, level)).apply();
+    }
+
+    public int stackBest() {
+        return prefs.getInt("stack_best", 0);
+    }
+
+    public void setStackBest(int score) {
+        prefs.edit().putInt("stack_best", Math.max(0, score)).apply();
+    }
+
+    // ------------------------------------------------------------- doudizhu
+
+    public boolean ddzExpert() {
+        return prefs.getBoolean("ddz_expert", false);
+    }
+
+    public void setDdzExpert(boolean expert) {
+        prefs.edit().putBoolean("ddz_expert", expert).apply();
+    }
+
+    public int bjChips() {
+        return clamp(prefs.getInt("bj_chips", 1000), 0, 1000000);
+    }
+
+    public void setBjChips(int chips) {
+        prefs.edit().putInt("bj_chips", Math.max(0, chips)).apply();
+    }
+
+    public boolean ddzCounter() {
+        return prefs.getBoolean("ddz_counter", true);
+    }
+
+    public void setDdzCounter(boolean on) {
+        prefs.edit().putBoolean("ddz_counter", on).apply();
+    }
+
+    public boolean ddzShuffle() {
+        return prefs.getBoolean("ddz_shuffle", true);
+    }
+
+    public void setDdzShuffle(boolean shuffle) {
+        prefs.edit().putBoolean("ddz_shuffle", shuffle).apply();
+    }
+
+    public boolean ddzAutoSort() {
+        return prefs.getBoolean("ddz_auto_sort", true);
+    }
+
+    public void setDdzAutoSort(boolean sort) {
+        prefs.edit().putBoolean("ddz_auto_sort", sort).apply();
+    }
+
+    public boolean ddzSound() {
+        return prefs.getBoolean("ddz_sound", true);
+    }
+
+    public void setDdzSound(boolean on) {
+        prefs.edit().putBoolean("ddz_sound", on).apply();
+    }
+
+    /** Wins minus losses at the 1x stake, kept across every round. */
+    public int ddzNet() {
+        return prefs.getInt("ddz_net", 0);
+    }
+
+    public void addDdzNet(int delta) {
+        prefs.edit().putInt("ddz_net", ddzNet() + delta).apply();
+    }
+
+    public int ddzGames() {
+        return prefs.getInt("ddz_games", 0);
+    }
+
+    public int ddzWins() {
+        return prefs.getInt("ddz_wins", 0);
+    }
+
+    public void recordDdzResult(int delta, boolean win) {
+        prefs.edit()
+                .putInt("ddz_net", ddzNet() + delta)
+                .putInt("ddz_games", ddzGames() + 1)
+                .putInt("ddz_wins", ddzWins() + (win ? 1 : 0))
+                .apply();
+    }
+
     /** Wipes high scores and level progress but keeps theme/sound preferences. */
     public void resetGameRecords() {
         prefs.edit()
@@ -231,7 +315,6 @@ public final class Store {
                 .putInt("sokoban_solved", 0)
                 .putInt("klotski_best", 0)
                 .putInt("jump_best", 0)
-                .putInt("ball_best", 0)
                 .putInt("number_best_3", 0)
                 .putInt("number_best_4", 0)
                 .putInt("number_best_5", 0)
