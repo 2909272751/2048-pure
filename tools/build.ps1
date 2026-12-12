@@ -9,8 +9,8 @@
 param(
     [string]$SdkRoot = '',
     [string]$JdkHome = '',
-    [string]$VersionName = '2.9.1',
-    [int]$VersionCode = 39,
+    [string]$VersionName = '2.9.2',
+    [int]$VersionCode = 40,
     [switch]$SkipTests,
     [switch]$SkipIcon,
     [string]$BuildToolsVersion = '',
@@ -198,6 +198,14 @@ if (-not $SkipTests) {
     & $java -cp $testOut com.pure2048.games.DdzAITests
     if ($LASTEXITCODE -ne 0) {
         throw 'doudizhu AI tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.DdzBrainTests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'doudizhu hand-reading tests failed'
+    }
+    & $java -cp $testOut com.pure2048.games.DdzStrengthTests
+    if ($LASTEXITCODE -ne 0) {
+        throw 'doudizhu strength tests failed'
     }
     & $java -cp $testOut com.pure2048.games.TableGameTests
     if ($LASTEXITCODE -ne 0) {

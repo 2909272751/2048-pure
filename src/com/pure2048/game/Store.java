@@ -239,6 +239,23 @@ public final class Store {
         return prefs.getBoolean("ddz_expert", false);
     }
 
+    /** 0 = 简单, 1 = 普通, 2 = 高手, 3 = 大师. */
+    public int ddzDifficulty() {
+        int value = prefs.getInt("ddz_difficulty", -1);
+        if (value < 0) {
+            // Migrate the old on/off switch.
+            return ddzExpert() ? 2 : 1;
+        }
+        return clamp(value, 0, 3);
+    }
+
+    public void setDdzDifficulty(int difficulty) {
+        prefs.edit()
+                .putInt("ddz_difficulty", clamp(difficulty, 0, 3))
+                .putBoolean("ddz_expert", difficulty >= 2)
+                .apply();
+    }
+
     public void setDdzExpert(boolean expert) {
         prefs.edit().putBoolean("ddz_expert", expert).apply();
     }

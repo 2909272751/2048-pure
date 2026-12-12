@@ -517,6 +517,10 @@ public final class DdzGame {
     /** Cards this seat may legally play right now (may contain an empty "pass"). */
     public List<int[]> legalActions(int position) {
         List<Poker> handPokers = toPokers(hands[position]);
+        // parsePokerSells only recognises groups among adjacent entries, so the
+        // hand must arrive sorted. Without this, triples, bombs and straights
+        // held in hand never appear as legal plays at all.
+        PokerHelper.sortPoker(handPokers);
         PokerSell lastSell = lastPlay == null ? null : PokerHelper.checkPokerType(toPokers(lastPlay));
         List<PokerSell> sells = PokerHelper.validSells(lastSell, handPokers);
         List<int[]> actions = new ArrayList<int[]>();

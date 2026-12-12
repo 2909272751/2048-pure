@@ -185,12 +185,12 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         modeChip.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                store.setDdzExpert(!store.ddzExpert());
+                int next = (store.ddzDifficulty() + 1) % 4;
+                store.setDdzDifficulty(next);
                 applyAiLevel();
                 updateModeLabel();
                 ToastHelper.show(DdzActivity.this, getString(R.string.ddz_switch_mode,
-                        getString(store.ddzExpert()
-                                ? R.string.ddz_chip_expert : R.string.ddz_chip_easy)), "");
+                        difficultyLabel(next)), difficultyHint(next));
             }
         });
         rulesChip.setOnClickListener(new View.OnClickListener() {
@@ -237,10 +237,30 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         updateButtons();
     }
 
+    private String difficultyLabel(int difficulty) {
+        switch (difficulty) {
+            case DdzSimpleAI.LEVEL_EASY: return getString(R.string.ddz_chip_easy);
+            case DdzSimpleAI.LEVEL_HARD: return getString(R.string.ddz_chip_hard);
+            case DdzSimpleAI.LEVEL_MASTER: return getString(R.string.ddz_chip_master);
+            default: return getString(R.string.ddz_chip_normal);
+        }
+    }
+
+    /** One line describing how the level plays, shown when switching. */
+    private String difficultyHint(int difficulty) {
+        switch (difficulty) {
+            case DdzSimpleAI.LEVEL_EASY: return getString(R.string.ddz_hint_easy);
+            case DdzSimpleAI.LEVEL_HARD: return getString(R.string.ddz_hint_hard);
+            case DdzSimpleAI.LEVEL_MASTER: return getString(R.string.ddz_hint_master);
+            default: return getString(R.string.ddz_hint_normal);
+        }
+    }
+
     private void updateModeLabel() {
-        modeChip.setText(store.ddzExpert()
-                ? getString(R.string.ddz_chip_expert)
-                : getString(R.string.ddz_chip_easy));
+        // The chip names the level and shows its rank, e.g. 大师 Lv.4.
+        int difficulty = store.ddzDifficulty();
+        modeChip.setText(getString(R.string.ddz_chip_level,
+                difficultyLabel(difficulty), difficulty + 1));
     }
 
     private void styleChip(TextView view) {
@@ -695,39 +715,14 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         advanceBidding();
     }
 
-    /** Grab/double when the hand holds at least two of the big cards. */
+    /** Grab/double: the AI weighs the whole hand, not just the big cards. */
     private boolean wantsStake(int seat) {
-        int big = 0;
-        for (int card : game.hand(seat)) {
-            if (card == 17 || card == 20 || card == 30) {
-                big++;
-            }
-        }
-        return big >= 2;
+        return simpleAI.wantsLandlord(game, seat);
     }
 
-    /** Calling the landlord: two big cards, or a joker plus a bomb-ish hand. */
+    /** Calling the landlord, judged by hand shape and control cards. */
     private boolean wantsCall(int seat) {
-        int big = 0;
-        int twos = 0;
-        int[] hand = game.hand(seat);
-        int[] counts = new int[15];
-        for (int card : hand) {
-            if (card == 17 || card == 20 || card == 30) {
-                big++;
-            }
-            if (card == 17) {
-                twos++;
-            }
-            counts[DdzGame.rankIndex(card)]++;
-        }
-        boolean bomb = false;
-        for (int count : counts) {
-            if (count >= 4) {
-                bomb = true;
-            }
-        }
-        return big >= 2 || (big >= 1 && bomb) || twos >= 2;
+        return simpleAI.wantsLandlord(game, seat);
     }
 
     private void startTurnTimer() {
@@ -849,8 +844,7 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     /** Both difficulties run the same human-style engine, at different levels. */
     private void applyAiLevel() {
         if (simpleAI != null) {
-            simpleAI.setLevel(store.ddzExpert()
-                    ? DdzSimpleAI.LEVEL_HARD : DdzSimpleAI.LEVEL_EASY);
+            simpleAI.setLevel(store.ddzDifficulty());
         }
     }
 

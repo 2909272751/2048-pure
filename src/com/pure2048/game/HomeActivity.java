@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import com.pure2048.core.Stats;
 import com.pure2048.games.SokobanLevels;
+import com.pure2048.games.ddz.DdzSimpleAI;
 
 /** Launcher screen: one card per mini game. */
 public final class HomeActivity extends ThemedActivity {
@@ -172,15 +173,23 @@ public final class HomeActivity extends ThemedActivity {
         int stackLevel = store.stackLevel();
         cardStack.setSubtitle(getString(R.string.level_label, stackLevel));
 
-        cardDdz.setSubtitle(store.ddzExpert()
-                ? getString(R.string.ddz_mode_expert)
-                : getString(R.string.ddz_mode_easy));
+        cardDdz.setSubtitle(getString(R.string.ddz_mode_fmt,
+                difficultyName(store.ddzDifficulty())));
 
         int numberBest = store.numberBest(numberSize);
         cardNumber.setSubtitle(numberBest > 0
                 ? getString(R.string.number_size_fmt, numberSize, numberSize) + " \u00b7 "
                     + getString(R.string.best_moves, numberBest)
                 : getString(R.string.game_number_desc));    }
+
+    private String difficultyName(int difficulty) {
+        switch (difficulty) {
+            case DdzSimpleAI.LEVEL_EASY: return getString(R.string.ddz_chip_easy);
+            case DdzSimpleAI.LEVEL_HARD: return getString(R.string.ddz_chip_hard);
+            case DdzSimpleAI.LEVEL_MASTER: return getString(R.string.ddz_chip_master);
+            default: return getString(R.string.ddz_chip_normal);
+        }
+    }
 
     private void openSettings() {
         Dialogs.settings(this, palette, store, null, new Dialogs.SettingsCallback() {

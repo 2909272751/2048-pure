@@ -111,6 +111,7 @@
     <string name="ddz_call_landlord">叫地主</string>
     <string name="ddz_not_call">不叫</string>
     <string name="ddz_mode_easy">难度：简单</string>
+    <string name="ddz_mode_fmt">难度：%1$s</string>
     <string name="ddz_mode_expert">难度：高手</string>
     <string name="ddz_illegal_title">出牌无效</string>
     <string name="ddz_illegal_body">这不是合法牌型，或者压不过上家。</string>
@@ -119,6 +120,9 @@
     <string name="ddz_lose">你输了</string>
     <string name="ddz_result_body">地主还剩 %1$d 张 · 炸弹 %2$d 个</string>
     <string name="ddz_chip_easy">简单</string>
+    <string name="ddz_chip_normal">普通</string>
+    <string name="ddz_chip_hard">高手</string>
+    <string name="ddz_chip_master">大师</string>
     <string name="ddz_chip_expert">高手</string>
     <string name="ddz_chip_shuffle">洗牌</string>
     <string name="ddz_chip_no_shuffle">不洗</string>
@@ -242,6 +246,11 @@
     <string name="ddz_bubble_double">加倍！</string>
     <string name="ddz_bubble_no_double">不加倍</string>
     <string name="ddz_switch_mode">难度已切换为%1$s</string>
+    <string name="ddz_chip_level">%1$s Lv.%2$d</string>
+    <string name="ddz_hint_easy">随手出牌，不太记牌，适合熟悉玩法</string>
+    <string name="ddz_hint_normal">正常水平的对手：会留炸弹、出牌从小的来</string>
+    <string name="ddz_hint_hard">有经验的老手：会算牌、卡你、跟牌取舍稳</string>
+    <string name="ddz_hint_master">比一般人更强：残局全局最优、卡牌书精确</string>
     <string name="ddz_longpress_title">已自动选出可出的一手</string>
     <string name="ddz_longpress_body">长按「出牌」可直接选中建议牌，再点一次即可打出</string>
 

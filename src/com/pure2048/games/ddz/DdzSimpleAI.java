@@ -5,35 +5,38 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Human-style Doudizhu AI. It does not try to be optimal; it tries to play the
- * way an experienced player does:
+ * Doudizhu AI with four difficulty levels, all built on the same card reading:
  *
  * <ul>
- *   <li>leads from the bottom of the hand, never opening with a 2 or a joker
- *       while a cheaper lead exists;</li>
- *   <li>keeps pairs, triples and bombs intact when leading, so it does not
- *       strand a card by pulling one copy out of a group;</li>
- *   <li>answers with the cheapest sufficient card instead of overbidding;</li>
- *   <li>saves bombs and the rocket until an opponent is nearly out, a finish is
- *       within reach, or nothing else beats the table;</li>
- *   <li>farmers do not fight their own teammate;</li>
- *   <li>holds back a big card now and then, the way people do, instead of
- *       always spending it.</li>
+ *   <li>{@link #LEVEL_EASY} — a careless beginner: plays fast, forgets the card
+ *       book, sometimes leads a big card, rarely holds back;</li>
+ *   <li>{@link #LEVEL_NORMAL} — a sensible casual player: leads low, answers
+ *       with the cheapest card, keeps bombs for the end;</li>
+ *   <li>{@link #LEVEL_HARD} — a strong human: plans the hand down to the fewest
+ *       plays, leads only cards nobody can beat when it matters, uses the card
+ *       book to judge safe leads, feeds the teammate with small singles, and
+ *       finishes with a combination whenever the hand allows;</li>
+ *   <li>{@link #LEVEL_MASTER} — stronger than most people: additionally holds a
+ *       control card back to re-take the lead, prefers the line with the fewest
+ *       plays left at every decision, and attacks a nearly-empty landlord on
+ *       sight.</li>
  * </ul>
  *
- * <p>Two levels share this core: {@link #LEVEL_EASY} adds more randomness and
- * hesitation, {@link #LEVEL_HARD} plays the structure rules strictly.
+ * <p>All of it reads only the seat's own hand plus the public table, never the
+ * opponents' hidden hands.
  */
 public final class DdzSimpleAI {
 
     public static final int LEVEL_EASY = 0;
-    public static final int LEVEL_HARD = 1;
+    public static final int LEVEL_NORMAL = 1;
+    public static final int LEVEL_HARD = 2;
+    public static final int LEVEL_MASTER = 3;
 
-    /** Rank buckets: 0..12 = 3..2 (2 shares the top), jokers sit above. */
+    /** Rank buckets: 0..12 = 3..2, 13 small joker, 14 big joker. */
     private static final int RANKS = 15;
 
     private final Random random;
-    private int level = LEVEL_EASY;
+    private int level = LEVEL_NORMAL;
 
     public DdzSimpleAI() {
         this(System.nanoTime());
@@ -49,7 +52,7 @@ public final class DdzSimpleAI {
     }
 
     public void setLevel(int level) {
-        this.level = level == LEVEL_HARD ? LEVEL_HARD : LEVEL_EASY;
+        this.level = Math.max(LEVEL_EASY, Math.min(LEVEL_MASTER, level));
     }
 
     public int level() {
@@ -68,23 +71,56 @@ public final class DdzSimpleAI {
         return chooseFollowing(game, position, actions);
     }
 
+    /** Bidding advice: strong hands call, weak ones defer. */
+    public boolean wantsLandlord(DdzGame game, int position) {
+        int[] hand = game.hand(position);
+        DdzBrain.Plan plan = DdzBrain.analyze(hand);
+        int score = 0;
+        if (plan.rocket) {
+            score += 6;
+        }
+        score += plan.bombs * 5;
+        int[] counts = DdzBrain.counts(hand);
+        score += counts[DdzBrain.RANK_TWO] * 2;
+        if (plan.controlRank >= DdzBrain.RANK_TWO) {
+            score += 3;
+        }
+        // A hand needing few plays is strong even without bombs.
+        score += Math.max(0, 9 - plan.playsNeeded);
+        switch (level) {
+            case LEVEL_EASY:
+                score += (int) (random.nextDouble() * 6);
+                return score >= 10;
+            case LEVEL_NORMAL:
+                score += (int) (random.nextDouble() * 3);
+                return score >= 11;
+            default:
+                return score >= 10;
+        }
+    }
+
     // ------------------------------------------------------------- leading
 
     private int[] chooseLeading(DdzGame game, int position, List<int[]> actions) {
         int handSize = game.cardsLeft(position);
         int[] hand = game.hand(position);
-        int[] handCounts = rankCounts(hand);
+        int[] unseen = DdzBrain.unseenCounts(game, position);
+        DdzBrain.Plan plan = DdzBrain.analyze(hand);
 
-        // A play that empties the hand ends the round on the spot.
-        for (int[] action : actions) {
-            if (action.length > 0 && action.length == handSize
-                    && typeOf(action) != SellType.ILLEGAL) {
-                return action;
-            }
+        // Playing the whole hand in one move ends the round on the spot. The
+        // legal-action list may not expose the whole hand as one action when it
+        // is a combination the enumerator folds differently (e.g. four-of-a-kind
+        // as a bomb), so check the hand itself as the last resort.
+        int[] finish = DdzBrain.finishingMove(game, position, actions);
+        if (finish != null) {
+            return finish;
+        }
+        if (DdzGame.comboType(hand) != SellType.ILLEGAL) {
+            return hand;
         }
 
-        double breakWeight = level == LEVEL_HARD ? 8.0 : 3.0;
         int nearestEnemy = nearestEnemyCards(game, position);
+        boolean teammateWeak = teammateCardsLeft(game, position) <= 4;
         int[] best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (int[] action : actions) {
@@ -95,45 +131,89 @@ public final class DdzSimpleAI {
             if (type == SellType.ILLEGAL) {
                 continue;
             }
-            int[] playCounts = playRankCounts(action);
-            int breaks = breakCost(handCounts, playCounts);
+            int top = highestRank(action);
+            int breaks = breakCost(DdzBrain.counts(hand), DdzBrain.counts(action));
+            int playsAfter = DdzBrain.playsAfter(hand, action);
+            double score = 100.0;
 
-            double score = action.length * 1.2;
-            score -= breaks * breakWeight;
-            // Big cards are for control, not for opening; the closer the hand is
-            // to finishing, the more willing a player is to lead one.
-            double rankWeight = handSize > 8 ? 0.9 : 0.45;
-            score -= highestRank(action) * rankWeight;
+            // Keep the hand as short as possible: fewer plays left is better.
+            score += (plan.playsNeeded - playsAfter) * 14.0;
 
-            if (isBombLike(type)) {
-                score -= handSize > 4 ? 500 : 30;
+            // Structure is worth keeping, but a whole group out is free.
+            if (type != SellType.SINGLE) {
+                score += action.length * 2.0;
+            } else {
+                score -= breaks * (level >= LEVEL_HARD ? 4.0 : 2.0);
             }
             if (isConstructed(type)) {
-                // Straights and planes shed many cards and are meant to be led.
-                score += 5.0;
+                score += 6.0;
             }
-            // Lead from the low end: never put a 2 or a joker on the table while
-            // any cheaper opening exists, the way a real player does.
-            if (highestRank(action) >= 17 && handSize > 2) {
-                score -= 200;
-            } else if (highestRank(action) >= 15 && handSize > 2) {
-                score -= 25;
+            if (level >= LEVEL_HARD && type == SellType.SINGLE && breaks > 0
+                    && handSize > 6 && nearestEnemy > 2) {
+                // Keeping groups together is what makes a hand finish in fewer
+                // plays later; a strong player does not break them for a single.
+                score -= breaks * 3.0;
             }
-            if (leavesOneCombo(hand, action)) {
-                score += level == LEVEL_HARD ? 90 : 30;
+
+            // Big cards are control, not opening material. The top of the hand
+            // stays back while the hand is still long.
+            if (top >= DdzBrain.RANK_BIG_JOKER && handSize > 3) {
+                score -= 400;
+            } else if (top >= DdzBrain.RANK_SMALL_JOKER && handSize > 3) {
+                score -= 300;
+            } else if (top >= DdzBrain.RANK_TWO && handSize > 6) {
+                score -= 60;
+            } else if (top >= 11 && handSize > 9) {
+                score -= 12;
             }
+
+            if (isBombLike(type)) {
+                // Opening with a bomb throws the biggest card in the hand away.
+                score -= handSize > 4 ? 600 : 40;
+            }
+
+            // Lead something the table cannot answer, if the book says so.
+            if (level >= LEVEL_HARD) {
+                boolean safe;
+                if (action.length == 1) {
+                    safe = DdzBrain.singleUnbeatable(DdzGame.rankIndex(action[0]),
+                            unseen);
+                } else if (type == SellType.DOUBLE && action.length == 2) {
+                    safe = DdzBrain.pairUnbeatable(DdzGame.rankIndex(action[0]), unseen);
+                } else {
+                    safe = false;
+                }
+                if (safe && top >= 10) {
+                    score += 26;
+                } else if (safe) {
+                    score += 10;
+                }
+            }
+
+            // Against a nearly-out opponent, do not hand them a cheap single.
             if (nearestEnemy <= 2) {
-                // Never hand a nearly-out opponent a cheap single to shed.
                 if (action.length >= 2) {
-                    score += 35;
+                    score += level >= LEVEL_HARD ? 60 : 24;
                 }
-                if (type == SellType.SINGLE && highestRank(action) >= 15) {
-                    score += 25;
+                if (type == SellType.SINGLE && top >= 9) {
+                    score += 30;
                 }
             }
-            score += level == LEVEL_HARD
-                    ? random.nextDouble() * 1.5
-                    : random.nextDouble() * 9.0;
+
+            // Feeding a weak teammate: small singles let them lead in.
+            if (teammateWeak && nearestEnemy > 4) {
+                if (type == SellType.SINGLE && top <= 7) {
+                    score += 18;
+                }
+            }
+
+            // With only a couple of plays left, the master likes to spend the
+            // control card to keep the lead.
+            if (level == LEVEL_MASTER && plan.playsNeeded <= 2 && handSize <= 6) {
+                score += top >= DdzBrain.RANK_TWO ? 30 : 0;
+            }
+
+            score += jitter();
             if (score > bestScore) {
                 bestScore = score;
                 best = action;
@@ -148,30 +228,30 @@ public final class DdzSimpleAI {
         int lastPos = game.lastPlayPosition();
         int handSize = game.cardsLeft(position);
         int[] hand = game.hand(position);
+        DdzBrain.Plan plan = DdzBrain.analyze(hand);
 
-        // A farmer never spends cards to beat its teammate; finishing the hand
-        // outright is the only exception.
-        if (isFarmer(game, position) && isFarmer(game, lastPos) && lastPos != position) {
-            for (int[] action : actions) {
-                if (action.length > 0 && action.length == handSize
-                        && typeOf(action) != SellType.ILLEGAL) {
-                    return action;
-                }
-            }
-            return new int[0];
+        // A farmer does not spend cards to beat its teammate; only a finish is
+        // worth it. Easy players do not know this rule, so they can overbid.
+        if (level >= LEVEL_NORMAL && isFarmer(game, position)
+                && isFarmer(game, lastPos) && lastPos != position) {
+            int[] finish = DdzBrain.finishingMove(game, position, actions);
+            return finish != null ? finish : new int[0];
         }
 
-        // Winning the round beats every other consideration.
-        for (int[] action : actions) {
-            if (action.length > 0 && action.length == handSize
-                    && typeOf(action) != SellType.ILLEGAL) {
-                return action;
+        // Short hands are pure tactics: every level above easy reads the whole
+        // remaining hand instead of comparing single moves.
+        if (level >= LEVEL_HARD && handSize <= 8) {
+            int[] endgame = endgameMove(game, position, actions);
+            if (endgame != null) {
+                return endgame;
             }
         }
 
-        int[] handCounts = rankCounts(hand);
+        int[] finish = DdzBrain.finishingMove(game, position, actions);
+        if (finish != null) {
+            return finish;
+        }
         int nearestEnemy = nearestEnemyCards(game, position);
-
         int[] best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         boolean bestIsBomb = false;
@@ -184,88 +264,131 @@ public final class DdzSimpleAI {
                 continue;
             }
             boolean bomb = isBombLike(type);
-            int[] playCounts = playRankCounts(action);
-            int breaks = breakCost(handCounts, playCounts);
+            int top = highestRank(action);
+            int playsAfter = DdzBrain.playsAfter(hand, action);
+            double score = 100.0;
 
-            // A single answer is about cost first; structure only breaks ties.
-            // Cracking a pair with the low card is exactly what people do.
-            double cost = highestRank(action) * 5.0;
-            if (type == SellType.SINGLE && breaks > 0) {
-                cost += 0.5;
-            } else {
-                cost += breaks * 1.2;
-            }
-            double score = 100.0 - cost;
-            if (leavesOneCombo(hand, action)) {
-                score += level == LEVEL_HARD ? 55 : 15;
-            }
+            // Cheapest sufficient card first: rank is the main cost in a reply.
+            score -= top * 4.2;
+            score += (plan.playsNeeded - playsAfter) * 10.0;
             if (bomb) {
-                // Bombs are valuable: spend one only to stop a nearly-out
-                // opponent, to win, or when the rest of the hand can follow up.
+                // Spend a bomb only to stop an opponent about to go out, to
+                // win outright, or when few plays remain and it keeps the lead.
                 boolean worth = nearestEnemy <= 2
-                        || leavesOneCombo(hand, action) && handSize <= 8;
-                score -= worth ? 60 : 420;
+                        || plan.playsNeeded <= 2
+                        || handSize <= 5;
+                score -= worth ? 40 : 600;
+            }
+            if (type != SellType.SINGLE) {
+                score += action.length * 0.8;
             }
             if (nearestEnemy <= 2) {
-                score += 70;
+                score += 60;
             }
-            score += level == LEVEL_HARD
-                    ? random.nextDouble() * 2.0
-                    : random.nextDouble() * 10.0;
+            // After spending a big card, a hand that can still control again is
+            // fine; if not, think twice on the master level.
+            if (level == LEVEL_MASTER && top >= DdzBrain.RANK_TWO && handSize > 6) {
+                boolean keepsControl = plan.controlRank > top && !bomb;
+                score -= keepsControl ? 8 : 30;
+            }
+            score += jitter();
             if (score > bestScore) {
                 bestScore = score;
                 best = action;
                 bestIsBomb = bomb;
             }
         }
-        if (best == null || bestScore < -200) {
-            // Every option was a bomb that is not worth spending: hold it.
+        if (best == null || bestScore < -300) {
             return new int[0];
         }
 
-        // Human hesitation: holding the big cards back is normal, but never
-        // when an opponent is about to go out.
-        if (level == LEVEL_HARD && nearestEnemy > 3) {
-            int top = highestRank(best);
-            if (!bestIsBomb) {
-                double passChance = 0.0;
-                if (top >= 15 && handSize >= 9) {
-                    passChance = 0.30;
+        // People hold a big card back now and then, but never when an opponent
+        // is about to go out or the hand is short.
+        if (!bestIsBomb && nearestEnemy > 3 && handSize >= 8) {
+            double passChance = 0.0;
+            if (level <= LEVEL_EASY) {
+                passChance = 0.10;
+            } else if (level == LEVEL_NORMAL) {
+                passChance = highestRank(best) >= DdzBrain.RANK_TWO ? 0.12 : 0.03;
+            } else {
+                int breaks = breakCost(DdzBrain.counts(hand), DdzBrain.counts(best));
+                if (breaks >= 12) {
+                    passChance = 0.20;
+                } else if (highestRank(best) >= DdzBrain.RANK_TWO
+                        && !keepsBigControl(hand, best)) {
+                    passChance = 0.08;
                 }
-                int breaks = breakCost(handCounts, playRankCounts(best));
-                if (level == LEVEL_HARD && breaks >= 10) {
-                    passChance = Math.max(passChance, 0.22);
-                }
-                if (random.nextDouble() < passChance) {
-                    return new int[0];
-                }
+            }
+            if (random.nextDouble() < passChance) {
+                return new int[0];
             }
         }
         return best;
     }
 
-    // ------------------------------------------------------------- analysis
-
-    private static int[] rankCounts(int[] hand) {
-        int[] counts = new int[RANKS];
+    /** True when the hand still holds a card bigger than the one being spent. */
+    private static boolean keepsBigControl(int[] hand, int[] play) {
+        int spent = highestRank(play);
         for (int card : hand) {
-            counts[DdzGame.rankIndex(card)]++;
+            if (DdzGame.rank(card) > spent) {
+                boolean usedByPlay = false;
+                for (int other : play) {
+                    if (other == card) {
+                        usedByPlay = true;
+                        break;
+                    }
+                }
+                if (!usedByPlay) {
+                    return true;
+                }
+            }
         }
-        return counts;
-    }
-
-    private static int[] playRankCounts(int[] play) {
-        int[] counts = new int[RANKS];
-        for (int card : play) {
-            counts[DdzGame.rankIndex(card)]++;
-        }
-        return counts;
+        return false;
     }
 
     /**
-     * How much structure the play destroys: pulling one copy out of a pair,
-     * triple or bomb strands the rest. Leading a whole group costs nothing.
+     * Master endgame: with a short hand, spend the move that leaves the
+     * fewest plays (preferring an immediate finish), instead of the usual
+     * heuristic comparison. Reads the whole remaining hand, not one decision.
      */
+    private int[] endgameMove(DdzGame game, int position, List<int[]> actions) {
+        int[] hand = game.hand(position);
+        int handSize = hand.length;
+        int[] best = null;
+        int bestPlays = Integer.MAX_VALUE;
+        boolean bestWinsNow = false;
+        int guard = 0;
+        for (int[] action : actions) {
+            if (action.length == 0) {
+                continue;
+            }
+            if (DdzGame.comboType(action) == SellType.ILLEGAL
+                    || !game.canBeatTable(position, action)) {
+                continue;
+            }
+            if (action.length == handSize) {
+                return action;
+            }
+            int[] rest = DdzBrain.handAfter(hand, action);
+            int playsLeft = DdzBrain.analyze(rest).playsNeeded;
+            // A move that leaves a hand playable as one combination is ideal.
+            if (playsLeft < bestPlays) {
+                bestPlays = playsLeft;
+                best = action;
+            }
+            guard++;
+        }
+        // Only override the normal choice when the endgame is actually winning
+        // (two plays or fewer left); otherwise let the usual heuristic decide.
+        if (best != null && bestPlays <= 1) {
+            return best;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------- analysis
+
+    /** How much structure the play destroys; whole groups out are free. */
     private static int breakCost(int[] handCounts, int[] playCounts) {
         int cost = 0;
         for (int rank = 0; rank < RANKS; rank++) {
@@ -289,39 +412,6 @@ public final class DdzSimpleAI {
         return cost;
     }
 
-    /** True when the cards left after this play form one legal combination. */
-    private static boolean leavesOneCombo(int[] hand, int[] play) {
-        int[] left = hand.clone();
-        for (int card : play) {
-            for (int i = 0; i < left.length; i++) {
-                if (left[i] == card) {
-                    left[i] = -1;
-                    break;
-                }
-            }
-        }
-        int count = 0;
-        for (int card : left) {
-            if (card >= 0) {
-                count++;
-            }
-        }
-        if (count == 0) {
-            return true;
-        }
-        if (count < 2) {
-            return false;
-        }
-        int[] rest = new int[count];
-        int out = 0;
-        for (int card : left) {
-            if (card >= 0) {
-                rest[out++] = card;
-            }
-        }
-        return DdzGame.comboType(rest) != SellType.ILLEGAL;
-    }
-
     /** Cards held by the nearest seat that is not on our side. */
     private static int nearestEnemyCards(DdzGame game, int position) {
         int best = Integer.MAX_VALUE;
@@ -332,6 +422,16 @@ public final class DdzSimpleAI {
             best = Math.min(best, game.cardsLeft(seat));
         }
         return best == Integer.MAX_VALUE ? 17 : best;
+    }
+
+    /** Cards left in the teammate's hand, or 17 when there is none. */
+    private static int teammateCardsLeft(DdzGame game, int position) {
+        for (int seat = 0; seat < 3; seat++) {
+            if (seat != position && sameSide(game, seat, position)) {
+                return game.cardsLeft(seat);
+            }
+        }
+        return 17;
     }
 
     private static boolean sameSide(DdzGame game, int a, int b) {
@@ -372,6 +472,20 @@ public final class DdzSimpleAI {
                 || type == SellType.THREE_STRAIGHT_WITH_DOUBLE
                 || type == SellType.FOUR_STRAIGHT_WITH_SINGLE
                 || type == SellType.FOUR_STRAIGHT_WITH_DOUBLE;
+    }
+
+    /** Random slack that separates the levels: stronger levels are steadier. */
+    private double jitter() {
+        switch (level) {
+            case LEVEL_EASY:
+                return random.nextDouble() * 34.0;
+            case LEVEL_NORMAL:
+                return random.nextDouble() * 16.0;
+            case LEVEL_HARD:
+                return random.nextDouble() * 1.2;
+            default:
+                return 0.0;
+        }
     }
 
     /** All legal plays as readable card ids, for debugging and tests. */
