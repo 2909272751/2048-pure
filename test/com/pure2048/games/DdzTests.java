@@ -201,6 +201,20 @@ public final class DdzTests {
         }
         check("ddz.bombBeatsStraight", bombOffered, "bomb not offered against a straight");
 
+        // Facing the rocket, nothing answers at all — not even a bomb.
+        List<PokerSell> vsRocket = PokerHelper.validSells(kingBomb, hand(8, 8, 8, 8));
+        check("ddz.rocketUnbeatable", vsRocket.isEmpty(),
+                "a bomb was offered as a reply to the rocket");
+        List<PokerSell> rocketVsBomb = PokerHelper.validSells(bomb, hand(16, 17));
+        boolean rocketOffered = false;
+        for (PokerSell sell : rocketVsBomb) {
+            if (sell.getSellType() == SellType.KING_BOMB) {
+                rocketOffered = true;
+            }
+        }
+        check("ddz.rocketBeatsBomb", rocketOffered,
+                "the rocket should answer a bomb");
+
         // Facing a bomb, only a bigger bomb or the king bomb answers.
         List<PokerSell> vsBomb = PokerHelper.validSells(bomb, hand(8, 8, 8, 8));
         boolean biggerOffered = false;

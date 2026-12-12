@@ -88,7 +88,10 @@ public class PokerHelper {
 				validSells.add(sell);
 			}
 		}
-		if(lastPokerSell.getSellType() != SellType.BOMB) {
+		// A four-of-a-kind bomb beats ordinary plays and smaller bombs, but
+		// nothing beats the rocket: once the table holds 王炸, no bomb is legal.
+		if(lastPokerSell.getSellType() != SellType.BOMB
+				&& lastPokerSell.getSellType() != SellType.KING_BOMB) {
 			for(PokerSell sell: sells) {
 				if(sell.getSellType() == SellType.BOMB) {
 					validSells.add(sell);
