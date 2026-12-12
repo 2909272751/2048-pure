@@ -85,7 +85,7 @@
     <string name="strength_medium">中</string>
     <string name="strength_strong">强</string>
     <string name="game_number">数字华容道</string>
-    <string name="game_number_desc">滑动数字，按顺序排好</string>
+    <string name="game_number_desc">滑动还原数字顺序</string>
     <string name="number_size_fmt">%1$d×%1$d</string>
     <string name="time_label">用时 %1$s</string>
     <string name="number_win">全部归位</string>

@@ -180,7 +180,8 @@ public final class HomeActivity extends ThemedActivity {
         cardNumber.setSubtitle(numberBest > 0
                 ? getString(R.string.number_size_fmt, numberSize, numberSize) + " \u00b7 "
                     + getString(R.string.best_moves, numberBest)
-                : getString(R.string.game_number_desc));    }
+                : getString(R.string.game_number_desc));
+    }
 
     private String difficultyName(int difficulty) {
         switch (difficulty) {
