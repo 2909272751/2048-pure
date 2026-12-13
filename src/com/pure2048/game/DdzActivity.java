@@ -1154,7 +1154,18 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
     protected void onResume() {
         super.onResume();
         paused = false;
-        if (game == null || game.isOver()) {
+        if (game == null) {
+            return;
+        }
+        if (game.isOver()) {
+            // The round ended while we were away (or inside the settle delay):
+            // onPause cleared the pending panel, so bring it up now.
+            if (finished && resultPanel.getVisibility() != View.VISIBLE) {
+                presentResult(game.landlordWon()
+                        == (game.landlordPosition() == PLAYER_SEAT));
+            } else if (!finished) {
+                showResult();
+            }
             return;
         }
         // Re-arm whatever was waiting when the app went away.
