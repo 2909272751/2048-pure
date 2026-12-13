@@ -241,6 +241,9 @@
     <string name="ddz_retry_title">重新开始本局？</string>
     <string name="ddz_retry_body">当前这局会作废，重新发牌。累计记录不变。</string>
     <string name="ddz_retry_ok">重新开始</string>
+    <string name="ddz_quit_title">退出本局？</string>
+    <string name="ddz_quit_body">这局会作废，累计记录保留。</string>
+    <string name="ddz_quit_ok">退出</string>
     <string name="ddz_ai_grab">叫地主！</string>
     <string name="ddz_ai_call">叫地主！</string>
     <string name="ddz_bubble_call">叫地主！</string>

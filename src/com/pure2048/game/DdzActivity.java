@@ -143,7 +143,9 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
         findViewById(R.id.back).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finish();
+                // Same path as the system back key, including the mid-round
+                // confirmation.
+                onBackPressed();
             }
         });
         primary.setOnClickListener(new View.OnClickListener() {
@@ -1116,7 +1118,24 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
 
     @Override
     public void onBackPressed() {
-        finish();
+        // Leaving mid-round throws the hand away; ask first, the same way the
+        // retry chip does.
+        boolean inPlay = game != null && !game.isOver()
+                && game.phase() != DdzGame.Phase.BIDDING;
+        if (!inPlay) {
+            finish();
+            return;
+        }
+        Dialogs.confirm(this, palette,
+                getString(R.string.ddz_quit_title),
+                getString(R.string.ddz_quit_body),
+                getString(R.string.ddz_quit_ok),
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        finish();
+                    }
+                });
     }
 
     @Override
