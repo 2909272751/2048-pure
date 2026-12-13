@@ -122,6 +122,18 @@ public final class DdzTableView extends View {
         text.setTextAlign(Paint.Align.CENTER);
     }
 
+    /** Order-insensitive card comparison, since play lists are not normalised. */
+    private static boolean sameCards(int[] a, int[] b) {
+        if (a == null || b == null || a.length != b.length) {
+            return false;
+        }
+        int[] x = a.clone();
+        int[] y = b.clone();
+        java.util.Arrays.sort(x);
+        java.util.Arrays.sort(y);
+        return java.util.Arrays.equals(x, y);
+    }
+
     // ------------------------------------------------------------ wiring
 
     void setPalette(Palette palette) {
@@ -137,7 +149,11 @@ public final class DdzTableView extends View {
         this.game = game;
         this.playerSeat = playerSeat;
         int[] now = game.lastPlay();
-        if (now != null && (previousLastPlay == null || now.length != previousLastPlay.length)) {
+        // Compare the cards, not just the count: two consecutive plays of the
+        // same size (an 8 pair then a 9 pair) are still fresh plays and must
+        // animate.
+        if (now != null && (previousLastPlay == null
+                || !sameCards(now, previousLastPlay))) {
             playAnimAt = SystemClock.uptimeMillis();
             playFromSeat = game.lastPlayPosition();
             if (DdzGame.isBomb(now)) {

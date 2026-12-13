@@ -1056,12 +1056,14 @@ public final class DdzActivity extends ThemedActivity implements DdzTableView.Li
                 }
             }, 1250L);
         } else {
+            // Let the final play land and be read before the panel covers it:
+            // the fly-in animation alone takes 280 ms.
             handler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
                     presentResult(playerWin);
                 }
-            }, 420L);
+            }, 900L);
         }
     }
 

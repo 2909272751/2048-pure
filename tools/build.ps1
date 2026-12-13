@@ -9,8 +9,8 @@
 param(
     [string]$SdkRoot = '',
     [string]$JdkHome = '',
-    [string]$VersionName = '2.10.0',
-    [int]$VersionCode = 48,
+    [string]$VersionName = '2.10.1',
+    [int]$VersionCode = 49,
     [switch]$SkipTests,
     [switch]$SkipIcon,
     [string]$BuildToolsVersion = '',
